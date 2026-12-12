@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""File Sorter: tidies folders and external drives on Mac and Windows, after showing you the plan.
+"""Tidyfly: tidies folders and external drives on Mac and Windows, after showing you the plan.
 
-Nothing leaves the computer. Files are never deleted: copies and ticked files go to the Trash,
+Nothing leaves the computer. Files are never deleted: only the files you tick go to the Trash,
 every move is written to a log on the Desktop, and the last sort can be undone.
 Usage: python3 sorter.py [--demo] [--no-open]
 """
@@ -25,7 +25,7 @@ LOG_DIR = Path.home() / "Desktop"
 VOLUMES = Path("/Volumes")
 PORT = 8770
 WINDOWS = os.name == "nt"
-TRASH_NAME = "File Sorter Trash"
+TRASH_NAME = "Tidyfly Trash"
 CATEGORIES = {
     "Photos": "jpg jpeg png gif heic webp tif tiff bmp raw cr2 nef arw svg avif",
     "Videos": "mp4 mov m4v avi mkv webm",
@@ -289,15 +289,15 @@ def move(src, dst_dir, log):
     UNDO.write_text(json.dumps(log), encoding="utf-8")
 
 
-def apply(items, extra_trash=(), trash_dir=None):
-    """Carry out the plan the user saw. extra_trash: files the user ticked."""
+def apply(items, trash=(), trash_dir=None, skip=()):
+    """Carry out the plan the user saw. Only ticked files (trash) go to the Trash; skip stays put."""
     log, failed, freed = [], [], 0
     log_file = (LOG_DIR if LOG_DIR.is_dir() else Path.home()) / f"cleanup-log-{time.strftime('%Y%m%d-%H%M%S')}.txt"
-    ticked = set(extra_trash)
+    ticked, skip = set(trash), set(skip)
     for item in items:
         src = Path(item["path"])
-        binned = item["action"] == "trash" or (item["path"] in ticked and item["action"] != "info")
-        if not binned and item["action"] != "move":
+        binned = item["path"] in ticked and item["action"] != "info"
+        if not binned and (item["action"] != "move" or item["path"] in skip):
             continue
         try:
             if src.is_file() and src.stat().st_size != item["size"]:
@@ -387,7 +387,7 @@ class Handler(BaseHTTPRequestHandler):
                 Handler.items = claude_storage()
                 return self.reply(200, {"items": Handler.items})
             if self.path == "/sort":
-                result, Handler.items = apply(Handler.items, data.get("trash", [])), []
+                result, Handler.items = apply(Handler.items, data.get("trash", []), skip=data.get("skip", [])), []
                 return self.reply(200, result)
             if self.path == "/undo":
                 return self.reply(200, undo())
@@ -430,7 +430,7 @@ def main():
         Handler.start = [str(demo_folder())]
         LOG_DIR = Path(tempfile.gettempdir())
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"File Sorter is running: http://127.0.0.1:{PORT}  (close this window to stop)")
+    print(f"Tidyfly is running: http://127.0.0.1:{PORT}  (close this window to stop)")
     if "--no-open" not in sys.argv:
         webbrowser.open(f"http://127.0.0.1:{PORT}")
     server.serve_forever()

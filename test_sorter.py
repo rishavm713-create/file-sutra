@@ -25,7 +25,10 @@ assert "copy.pdf" not in by and "game.lnk" not in by, "projects and shortcuts ar
 assert by["big-a.bin"]["action"] == by["big-b.bin"]["action"] == "move", "differ only at the end"
 assert by["setup.crdownload"]["action"] == "stay" and by["Screenshot-001.png"]["cat"] == "Screenshots"
 
-result = sorter.apply(items, [str(folder / "sample-07.dmg")], trash)
+result = sorter.apply(items, [], trash, skip=[i["path"] for i in items])
+assert result["moved"] == 0 and snapshot() == before, "nothing happens without a tick"
+result = sorter.apply(items, [str(folder / "sample-07.dmg")], trash, skip=[str(folder / "sample-01.mp3")])
+assert (folder / "sample-01.mp3").exists() and (folder / "sample-02 (copy).pdf").exists(), "unticked stays"
 assert not result["failed"] and result["freed"] > 0
 assert Path(result["log"]).read_text(encoding="utf-8").count("\n") == result["moved"]
 assert (folder / "PDFs" / "sample-02.pdf").exists() and (trash / "sample-07.dmg").exists()

@@ -1,43 +1,64 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>File Sorter</title>
+<title>Tidyfly</title>
 <style>
-  body { margin: 0; font: 15px/1.45 -apple-system, sans-serif; background: #fbf9f6; color: #1d1b19; }
-  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 40px; }
-  h1 { font: 600 30px/1.2 Georgia, serif; margin: 0 0 12px; }
-  h1 em { color: #d9531e; }
-  h2 { font: 600 19px Georgia, serif; margin: 28px 0 8px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  :root { --paper: #f4efe6; --card: #fffdf9; --ink: #221d16; --soft: #756b5e; --line: #e4dacb; --accent: #cf4a17;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, serif; --body: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 var(--body); color: var(--ink); background: var(--paper) radial-gradient(#d9ceba 1px, transparent 1px) 0 0 / 22px 22px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 17px var(--display); }
+  .brand span { margin-left: auto; font: 500 13px var(--body); color: var(--soft); }
+  h1 { font: 700 clamp(30px, 5vw, 50px)/1.1 var(--display); letter-spacing: -.02em; margin: 18px 0 16px; overflow-wrap: anywhere; }
+  h1 em { color: var(--accent); }
+  .sheet, details { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px #3a2a1010, 0 12px 30px -18px #3a2a1040; }
+  .sheet { padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .row:last-child { margin-bottom: 0; }
+  #places label { display: flex; align-items: center; gap: 7px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
+  #places label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--card); }
+  input { accent-color: var(--accent); }
   input[type=text] { flex: 1; min-width: 220px; }
-  input[type=text], button { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #e2dcd3; background: #fff; color: inherit; }
-  button { cursor: pointer; }
-  button.main { background: #d9531e; border-color: #d9531e; color: #fff; font-weight: 600; }
+  input[type=text], button { font: 500 14px var(--body); padding: 9px 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: inherit; }
+  button { cursor: pointer; transition: transform .15s, border-color .15s; }
+  button:hover:enabled { border-color: var(--ink); transform: translateY(-1px); }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; padding-inline: 26px; }
   button:disabled { opacity: .4; cursor: default; }
-  #status, .muted { color: #6f6a63; }
-  #warn { color: #a33c10; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid #e8e2d9; padding: 8px 0; margin-top: 10px; }
-  .stats b { display: block; font: 600 24px Georgia, serif; }
-  canvas { display: block; width: 100%; height: 600px; margin-top: 8px; }
-  .item { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee9e1; overflow-wrap: anywhere; }
-  .item small { color: #6f6a63; margin-left: auto; text-align: right; max-width: 60%; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #status, .muted { color: var(--soft); }
+  #status { min-height: 23px; }
+  #warn { color: #96380d; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stats div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; color: var(--soft); font-size: 13px; }
+  .stats b { display: block; font: 700 28px/1.2 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+  canvas { display: block; width: 100%; height: 620px; margin: 14px 0; }
+  details { padding: 0 16px; margin-bottom: 10px; }
+  summary { cursor: pointer; padding: 14px 0; font: 700 18px var(--display); }
+  details[open] { padding-bottom: 14px; }
+  .item { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .item small { color: var(--soft); margin-left: auto; text-align: right; max-width: 60%; }
   .list { max-height: 320px; overflow: auto; }
+  @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } }
 </style>
 <main>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#221d16"/><path d="M9 20l13-6-5 9-2-4z" fill="#f08a4b"/></svg>Tidyfly<span>Stays on this computer</span></div>
   <h1>Sorting my <em id="title">files</em></h1>
-  <div class="row" id="places"></div>
-  <div class="row">
-    <input type="text" id="other" placeholder="Another folder (optional)" aria-label="Another folder">
-    <label><input type="checkbox" id="deep"> Also check subfolders for copies</label>
+  <div class="sheet">
+    <div class="row" id="places"></div>
+    <div class="row">
+      <input type="text" id="other" placeholder="Another folder (optional)" aria-label="Another folder">
+      <label><input type="checkbox" id="deep"> Also check subfolders for copies</label>
+    </div>
+    <div class="row">
+      <button id="scan">Show me the plan</button>
+      <button id="sort" class="main" disabled>Yes, do this</button>
+      <button id="undo">Undo last sort</button>
+      <button id="claude">Check Claude storage</button>
+    </div>
+    <div id="warn"></div>
+    <div id="status" role="status">The plan only reads your files. Nothing moves until you say yes.</div>
   </div>
-  <div class="row">
-    <button id="scan">Show me the plan</button>
-    <button id="sort" class="main" disabled>Yes, do this</button>
-    <button id="undo">Undo last sort</button>
-    <button id="claude">Check Claude storage</button>
-  </div>
-  <div id="warn"></div>
-  <div id="status" role="status">The plan only reads your files. Nothing moves until you say yes.</div>
   <div class="stats">
     <div><b id="nfiles">0</b>files</div>
     <div><b id="ncopies">0</b>exact copies</div>
@@ -45,10 +66,10 @@
     <div><b id="nspace">0 MB</b>goes to Trash</div>
   </div>
   <canvas id="web"></canvas>
-  <h2>Copies that go to the Trash</h2><div class="list" id="copies"></div>
-  <h2>Where each file goes</h2><div class="list" id="moves"></div>
-  <h2>Biggest files and installers</h2>
-  <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick all suggested</button></p><div class="list" id="big"></div>
+  <details open><summary>Biggest files and installers</summary>
+    <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick all suggested</button></p><div class="list" id="big"></div></details>
+  <details><summary>Exact copies</summary><p class="muted">Nothing is removed unless you tick it.</p><p><button id="allcopies">Tick all copies</button></p><div class="list" id="copies"></div></details>
+  <details><summary>Where each file goes</summary><p class="muted">Untick anything you want left where it is.</p><p><button id="nomoves">Untick all</button> <button id="allmoves">Tick all</button></p><div class="list" id="moves"></div></details>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -58,7 +79,7 @@ const post = async (path, body) => {
   if (!r.ok) throw new Error(data.error);
   return data;
 };
-const colors = ["#d9531e","#2f8f86","#5566d6","#c73e68","#a98310","#3d913d","#8c4fbf","#2a7fc4","#b96a3c","#6f8420","#b4479d","#5f6c7d","#888","#333","#c99"];
+const colors = ["#cf4a17","#2f8f86","#5566d6","#c73e68","#a98310","#3d913d","#8c4fbf","#2a7fc4","#b96a3c","#6f8420","#b4479d","#5f6c7d","#888","#333","#c99"];
 const START = __START__;
 const short = n => n.split(/[\\/]/).filter(Boolean).pop() || n;
 const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB";
@@ -77,8 +98,18 @@ function row(text, note, box) {
 }
 
 const fill = (id, rows, empty) => $(id).replaceChildren(...(rows.length ? rows : [empty]));
-const ticked = () => [...document.querySelectorAll("#big input:checked")].map(b => b.value);
-const trashed = () => { const t = new Set(ticked()); return items.filter(f => f.action === "trash" || t.has(f.path)); };
+const ticked = () => [...document.querySelectorAll("#big input:checked, #copies input:checked")].map(b => b.value);
+const skipped = () => [...document.querySelectorAll("#moves input:not(:checked)")].map(b => b.value);
+const trashed = () => { const t = new Set(ticked()); return items.filter(f => t.has(f.path)); };
+function check(f, on) {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.value = f.path;
+  box.checked = on;
+  box.onchange = count;
+  return box;
+}
+const tickAll = (list, on) => { document.querySelectorAll(list + " input").forEach(b => b.checked = on); count(); };
 const count = () => $("nspace").textContent = mb(trashed().reduce((n, f) => n + f.size, 0));
 
 function show() {
@@ -86,19 +117,14 @@ function show() {
   $("nfiles").textContent = items.length;
   $("ncopies").textContent = copies.length;
   $("nfolders").textContent = new Set(moves.map(f => f.to)).size;
-  const some = (list, make) => list.slice(0, 500).map(make)
-    .concat(list.length > 500 ? [`…and ${list.length - 500} more. They are all in the log after sorting.`] : []);
-  fill("copies", some(copies, f => row(f.path, f.note)), "No exact copies.");
-  fill("moves", some(moves, f => row(f.name, "→ " + f.to)), "Nothing to move.");
+  fill("copies", copies.map(f => row(f.path, f.note, check(f, false))), "No exact copies.");
+  fill("moves", moves.map(f => row(f.name, "→ " + f.to, check(f, true))), "Nothing to move.");
   const big = items.filter(f => f.action !== "trash").sort((a, b) => b.size - a.size)
     .filter((f, i) => i < 15 || f.note);
   fill("big", big.map(f => {
-    const box = document.createElement("input");
-    box.type = "checkbox";
+    const box = check(f, false);
     box.disabled = f.action === "info";
-    box.value = f.path;
     box.dataset.junk = f.note && f.action !== "info" ? "1" : "";
-    box.onchange = count;
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
   }), "Nothing here.");
   count();
@@ -145,9 +171,9 @@ function build() {
   sorted = false;
 }
 
-function fly() {
+function fly(goes) {
   const now = performance.now(), gap = Math.min(30, 2600 / Math.max(dots.length, 1));
-  dots.forEach((d, i) => d.go = now + i * gap);
+  dots.forEach((d, i) => d.go = goes(d.f.path) ? now + i * gap : null);
   sorted = true;
 }
 
@@ -162,32 +188,50 @@ function layout(w, h) {
   return Math.max(60, Math.min((w - 2 * cw) / 2 - 20, h / 2 - 20));
 }
 
+const KINDS = ["JPG", "PDF", "MP4", "ZIP", "DOC", "MP3", "DMG", "PNG", "XLS", "PSD"];
+function idle(now, cx, cy, radius) {
+  for (let i = 0; i < 70; i++) {
+    const a = i * 2.39996 + now / 16000, r = Math.sqrt((i + .5) / 70) * radius * (1 + Math.sin(now / 900 + i) * .025);
+    ctx.drawImage(tile(colors[i % 10], KINDS[i % 10]), cx + Math.cos(a) * r - 15, cy + Math.sin(a) * r - 15, 30, 30);
+  }
+}
+
 function draw(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio;
   if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   requestAnimationFrame(draw);
-  if (!hubs.length) return;
+  if (!hubs.length) return idle(now, w / 2, h / 2, Math.min(w, h) * .36);
   const radius = layout(w, h), cx = w / 2, cy = h / 2, spin = now / 14000;
   for (const hub of hubs) {
     const [x, y, cw, ch] = hub.box;
-    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#e8e2d9";
-    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hub.color + "33";
+    ctx.beginPath(); ctx.roundRect(x, y, cw * .42, 16, [9, 9, 0, 0]); ctx.fill();
+    ctx.shadowColor = "#3a2a1022"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+    ctx.fillStyle = "#fffdf9"; ctx.strokeStyle = "#e4dacb";
+    ctx.beginPath(); ctx.roundRect(x, y + 7, cw, ch - 7, 12); ctx.fill();
+    ctx.shadowColor = "transparent"; ctx.stroke();
     ctx.fillStyle = hub.color; ctx.font = "600 13px -apple-system, Segoe UI, sans-serif";
-    ctx.textAlign = "left"; ctx.fillText(hub.name, x + 10, y + 18);
+    ctx.textAlign = "left"; ctx.fillText(hub.name, x + 10, y + 24);
     ctx.fillStyle = "#6f6a63"; ctx.textAlign = "right";
-    ctx.fillText(sorted ? `${hub.got} of ${hub.total}` : hub.total, x + cw - 10, y + 18);
+    ctx.fillText(sorted ? `${hub.got} of ${hub.total}` : hub.total, x + cw - 10, y + 24);
     hub.got = 0;
+  }
+  if (sorted && dots.every(d => d.go === null || now > d.go + 700)) {
+    ctx.textAlign = "center"; ctx.fillStyle = "#cf4a17"; ctx.font = "700 34px Palatino, serif";
+    if (dots.every(d => d.go !== null)) ctx.fillText("All sorted", cx, cy);
+    ctx.fillStyle = "#756b5e"; ctx.font = "500 14px 'Avenir Next', 'Segoe UI', sans-serif";
+    if (dots.every(d => d.go !== null)) ctx.fillText("Undo puts everything back", cx, cy + 26);
   }
   const size = Math.max(9, Math.min(34, radius * 2.2 / Math.sqrt(dots.length || 1)));
   for (const d of dots) {
     const sx = cx + Math.cos(d.a + spin) * d.r * radius, sy = cy + Math.sin(d.a + spin) * d.r * radius;
     const t = d.go === null ? 0 : Math.min(1, Math.max(0, (now - d.go) / 700));
-    const [bx, by, bw, bh] = d.hub.box, cols = Math.floor((bw - 14) / 17), rows = Math.floor((bh - 26) / 17);
+    const [bx, by, bw, bh] = d.hub.box, cols = Math.floor((bw - 14) / 17), rows = Math.floor((bh - 32) / 17);
     if (t === 1) {
       const n = d.hub.got++;
-      if (n < cols * rows) ctx.drawImage(d.pic, bx + 9 + (n % cols) * 17, by + 26 + Math.floor(n / cols) * 17, 15, 15);
+      if (n < cols * rows) ctx.drawImage(d.pic, bx + 9 + (n % cols) * 17, by + 31 + Math.floor(n / cols) * 17, 15, 15);
       continue;
     }
     const e = 1 - (1 - t) ** 3, tx = bx + bw / 2, ty = by + bh / 2;
@@ -218,13 +262,19 @@ $("claude").onclick = run(async () => {
   $("sort").disabled = !items.length;
   $("status").textContent = `${mb(items.reduce((n, f) => n + f.size, 0))} listed. Tick what to remove in the list at the bottom, then press Yes.`;
 });
+$("allcopies").onclick = () => tickAll("#copies", true);
+$("nomoves").onclick = () => tickAll("#moves", false);
+$("allmoves").onclick = () => tickAll("#moves", true);
 $("junk").onclick = () => { document.querySelectorAll("#big input[data-junk='1']").forEach(b => b.checked = true); count(); };
 $("sort").onclick = run(async () => {
-  const trash = ticked(), n = trashed();
-  if (!confirm(`Move ${items.filter(f => f.action === "move").length} files into folders and ${n.length} to the Trash?`)) return;
+  const trash = ticked(), skip = skipped();
+  const moving = document.querySelectorAll("#moves input:checked").length;
+  if (!confirm(`Move ${moving} files into folders and ${trash.length} ticked files to the Trash?`)) return;
   $("sort").disabled = true;
-  const r = await post("/sort", { trash });
-  fly();
+  const r = await post("/sort", { trash, skip });
+  const skipSet = new Set(skip), trashSet = new Set(trash);
+  const byPath = new Map(items.map(f => [f.path, f]));
+  fly(path => trashSet.has(path) || (byPath.get(path).action === "move" && !skipSet.has(path)));
   $("status").textContent = `Done: ${r.moved} files moved. ${mb(r.freed)} is in the Trash, empty it to get the space back.`
     + (r.log ? ` Log: ${r.log}.` : "") + (r.failed.length ? ` Could not move: ${r.failed.join("; ")}` : "");
 });

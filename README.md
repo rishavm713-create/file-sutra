@@ -1,4 +1,6 @@
-# File Sorter
+# Tidyfly
+
+**Watch your files fly into their folders.**
 
 Tidies a folder, a pendrive, an SSD or a hard disk on Mac or Windows. It shows the whole plan first,
 moves nothing until you say yes, and draws your files flying into their folders.
@@ -9,27 +11,50 @@ moves nothing until you say yes, and draws your files flying into their folders.
 
 No AI, no account, no upload. Plain Python, nothing to install beyond Python 3.
 
+## Install in one command
+
+Mac (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rishavm713-create/tidyfly/main/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/rishavm713-create/tidyfly/main/install.ps1 | iex
+```
+
+This puts Tidyfly in a `Tidyfly` folder in your home folder and opens it. You need Python 3.
+
+## You stay in control
+
+- Nothing moves until you press **Yes, do this** and confirm.
+- Nothing goes to the Trash unless you tick it. Exact copies start unticked.
+- Untick any file you want left where it is.
+- Nothing is ever deleted for good.
+
 ## Use it
 
 ```bash
-git clone https://github.com/rishavm713-create/file-sorter
+git clone https://github.com/rishavm713-create/tidyfly
 ```
 ```bash
-python3 file-sorter/sorter.py
+python3 tidyfly/sorter.py
 ```
 
 A page opens in your browser. Tick folders or drives, press **Show me the plan**, read it,
 then press **Yes, do this**. Try it on sample files first with `python3 sorter.py --demo`.
 
-On Windows you can also double-click `Open File Sorter.bat`. On a Mac, double-click
-`Open File Sorter.command`.
+On Windows you can also double-click `Open Tidyfly.bat`. On a Mac, double-click
+`Open Tidyfly.command`.
 
 ## What it does
 
 - Sorts loose files into Photos, Screenshots, Invoices, Videos, PDFs, Documents and more.
 - Finds exact copies (same size, then SHA-256). Similar names do not count.
 - Removes copies, and anything you tick, without deleting for good: on a Mac they go to the Trash;
-  on Windows they go to a `File Sorter Trash` folder on the same drive (USB drives have no Recycle Bin).
+  on Windows they go to a `Tidyfly Trash` folder on the same drive (USB drives have no Recycle Bin).
   Check it, then delete it yourself.
 - Lists your biggest files and old installers. They stay unless you tick them.
 - Keeps both files when two have the same name (adds a number).
@@ -43,7 +68,7 @@ Space comes back only after you empty the Trash (with the drive still connected)
 
 - **Google Drive (Mac):** install the Drive desktop app and tick **My Drive**. Online-only files are
   moved by name but never opened or downloaded, so copies among them are not detected. Removed files
-  go to `My Drive/File Sorter Trash`. Changes show up online and on your other devices.
+  go to `My Drive/Tidyfly Trash`. Changes show up online and on your other devices.
 - **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
   and sort that. Your online library is not changed.
 
