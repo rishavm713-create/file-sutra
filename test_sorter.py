@@ -93,9 +93,11 @@ for k, v in saved.items():
 
 # the one-button scan ticks only safe things, and never moves files that sit beside a project
 box = Path(tempfile.mkdtemp()).resolve()
+(box / "vault.kdbx").write_text("secret")
 for name in ("a.pdf", "a copy.pdf", "x.crdownload", "photo.jpg"):
     (box / name).write_text("same" if name.endswith("pdf") else name)
 got = {Path(i["path"]).name: i for i in sorter.auto(box)["items"]}
+assert "vault.kdbx" not in got, "password files are never touched"
 assert got["a copy.pdf"]["tick"] and got["x.crdownload"]["tick"] and not got["photo.jpg"]["tick"]
 assert got["photo.jpg"]["action"] == "move"
 (box / "edit.prproj").write_text("p")

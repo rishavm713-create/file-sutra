@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tidyfly: tidies folders and external drives on Mac and Windows, after showing you the plan.
+"""File Sutra: tidies folders and external drives on Mac and Windows, after showing you the plan.
 
 Nothing leaves the computer. Files are never deleted: only the files you tick go to the Trash,
 every move is written to a log on the Desktop, and any past sort can be undone.
@@ -15,6 +15,7 @@ import tempfile
 import time
 import webbrowser
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -26,7 +27,7 @@ LOG_DIR = Path.home() / "Desktop"
 VOLUMES = Path("/Volumes")
 PORT = 8770
 WINDOWS = os.name == "nt"
-TRASH_NAME = "Tidyfly Trash"
+TRASH_NAME = "File Sutra Trash"
 CATEGORIES = {
     "Photos": "jpg jpeg png gif heic webp tif tiff bmp raw cr2 nef arw svg avif",
     "Videos": "mp4 mov m4v avi mkv webm",
@@ -56,6 +57,8 @@ PROJECT_EXTS = {".prproj", ".aep", ".drp", ".xcodeproj", ".sln"}
 DATALESS = 0x40000000  # macOS flag: the file is only in the cloud, reading it would download it
 DATALESS_WIN = 0x400000 | 0x1000  # the same for OneDrive on Windows
 KEEP = {"desktop.ini", "thumbs.db"}
+# passwords, certificates and wallets: never listed, moved or removed
+IMPORTANT = {".kdbx", ".pem", ".p12", ".pfx", ".keychain", ".keychain-db", ".wallet", ".gpg", ".asc", ".ppk"}
 SHORTCUTS = {".lnk", ".url"}
 SKIP_DIRS = {"$recycle.bin", "system volume information", "windows", "program files",
              "program files (x86)", "programdata", "appdata", TRASH_NAME.lower()}
@@ -142,7 +145,7 @@ def walk(root, deep, keep=()):
                    and not (folder == system and d == "Library")]
         for n in sorted(names):
             p = folder / n
-            if (not n.startswith(".") and n.lower() not in KEEP and p.suffix.lower() not in SHORTCUTS
+            if (not n.startswith(".") and n.lower() not in KEEP and p.suffix.lower() not in SHORTCUTS | IMPORTANT
                     and p.is_file() and not p.is_symlink() and not is_protected(p, keep)):
                 yield p
 
@@ -163,27 +166,31 @@ def digest(path, limit=None):
 
 
 def grouped(group, key):
-    out = {}
-    for root, p in group:
+    def read(entry):
         try:
-            if not online_only(p):
-                out.setdefault(key(p), []).append((root, p))
+            return None if online_only(entry[1]) else key(entry[1])
         except OSError:
-            continue
+            return None
+    out = {}
+    # several files at once: reading them is what takes the time
+    with ThreadPoolExecutor(8) as pool:
+        for entry, k in zip(group, pool.map(read, group)):
+            if k is not None:
+                out.setdefault(k, []).append(entry)
     return [g for g in out.values() if len(g) > 1]
 
 
 def duplicates(files):
     """Byte-identical copies, as {copy: the one that stays}. A filed copy beats a loose one."""
     extra = {}
-    for same_size in grouped(files, lambda p: p.stat().st_size):
-        if same_size[0][1].stat().st_size == 0:
-            continue
-        for same_start in grouped(same_size, lambda p: digest(p, 1 << 16)):
-            for same in grouped(same_start, digest):
-                same.sort(key=lambda g: (g[1].parent == g[0], len(g[1].name), g[1].name))
-                keeper = same[0][1]
-                extra.update({p: keeper for _, p in same[1:] if not keeper.samefile(p)})
+    same_size = [f for f in files if f[1].stat().st_size]
+    for stage in (lambda p: p.stat().st_size,
+                  lambda p: (p.stat().st_size, digest(p, 1 << 16))):
+        same_size = [f for group in grouped(same_size, stage) for f in group]
+    for same in grouped(same_size, lambda p: (p.stat().st_size, digest(p))):
+        same.sort(key=lambda g: (g[1].parent == g[0], len(g[1].name), g[1].name))
+        keeper = same[0][1]
+        extra.update({p: keeper for _, p in same[1:] if not keeper.samefile(p)})
     return extra
 
 
@@ -612,7 +619,7 @@ def main():
         LOG_DIR = Path(tempfile.mkdtemp(prefix="sorter-demo-data-"))
         HISTORY, PROTECTED = LOG_DIR / "history", LOG_DIR / "protected.json"
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"Tidyfly is running: http://127.0.0.1:{PORT}  (close this window to stop)")
+    print(f"File Sutra is running: http://127.0.0.1:{PORT}  (close this window to stop)")
     if "--no-open" not in sys.argv:
         webbrowser.open(f"http://127.0.0.1:{PORT}")
     server.serve_forever()

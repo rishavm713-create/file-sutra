@@ -1,8 +1,8 @@
-# Tidyfly
+# File Sutra
 
 **Watch your files fly into their folders.**
 
-Tidies a folder, a pendrive, an SSD or a hard disk on Mac or Windows. It shows the whole plan first,
+Tidies a folder, pendrives, SSDs and hard disks on Mac or Windows. It shows the whole plan first,
 moves nothing until you say yes, and draws your files flying into their folders.
 
 ![Demo](docs/demo.gif)
@@ -16,49 +16,49 @@ No AI, no account, no upload. Plain Python, nothing to install beyond Python 3.
 Mac (Terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rishavm713-create/tidyfly/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/rishavm713-create/tidyfly/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex
 ```
 
-This puts Tidyfly in a `Tidyfly` folder in your home folder and opens it. You need Python 3.
+This puts File Sutra in a `FileSutra` folder in your home folder and opens it. You need Python 3.
 
 ## You stay in control
 
 - Nothing moves until you press **Clean up** and confirm.
-- Only clearly safe things start ticked. Untick anything, or add it to the protected list.
+- Only clearly safe things start ticked. Untick anything.
 - Untick any file you want left where it is.
 - Nothing is ever deleted for good.
 - Empty folders are listed, and removed only if you tick them.
-- **Protected folders:** add any folder or file and Tidyfly never lists or moves it.
-- **Past sorts:** every sort is kept in a history, and you can undo any of them.
+- System files, apps, projects, photo libraries, passwords and certificates are left alone automatically.
+- **Undo** puts the last clean-up back.
 
 ## Use it
 
-Press **Scan**. Tidyfly checks your whole storage, ticks only what is clearly safe (caches, and leftovers
+Open it and the scan starts by itself. File Sutra checks your whole storage, ticks only what is clearly safe (caches, and leftovers
 and copies in Downloads and Desktop), and plans how to organise those two folders. Press **Clean up** and
 confirm. System files are never touched, and everything goes to the Trash, so it can be undone.
 
 ```bash
-git clone https://github.com/rishavm713-create/tidyfly
+git clone https://github.com/rishavm713-create/file-sutra
 ```
 ```bash
-python3 tidyfly/sorter.py
+python3 file-sutra/sorter.py
 ```
 
-On Windows you can also double-click `Open Tidyfly.bat`. On a Mac, double-click
-`Open Tidyfly.command`.
+On Windows you can also double-click `Open File Sutra.bat`. On a Mac, double-click
+`Open File Sutra.command`.
 
 ## What it does
 
 - Sorts loose files into Photos, Screenshots, Invoices, Videos, PDFs, Documents and more.
 - Finds exact copies (same size, then SHA-256). Similar names do not count.
 - Removes copies, and anything you tick, without deleting for good: on a Mac they go to the Trash;
-  on Windows they go to a `Tidyfly Trash` folder on the same drive (USB drives have no Recycle Bin).
+  on Windows they go to a `File Sutra Trash` folder on the same drive (USB drives have no Recycle Bin).
   Check it, then delete it yourself.
 - Lists your biggest files and old installers. They stay unless you tick them.
 - Keeps both files when two have the same name (adds a number).
@@ -68,11 +68,8 @@ On Windows you can also double-click `Open Tidyfly.bat`. On a Mac, double-click
 
 Space comes back only after you empty the Trash (with the drive still connected).
 
-## Google Drive and Google Photos
+## Google Photos
 
-- **Google Drive (Mac):** install the Drive desktop app and tick **My Drive**. Online-only files are
-  moved by name but never opened or downloaded, so copies among them are not detected. Removed files
-  go to `My Drive/Tidyfly Trash`. Changes show up online and on your other devices.
 - **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
   and sort that. Your online library is not changed.
 

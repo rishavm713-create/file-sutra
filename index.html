@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tidyfly</title>
+<title>File Sutra</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fbfbfd; color: #1d1d1f; -webkit-font-smoothing: antialiased; }
@@ -30,21 +30,17 @@
   .muted { color: #6e6e73; margin: 4px 0 10px; }
 </style>
 <main class="empty" id="main">
-  <h1 id="title">Tidyfly</h1>
+  <h1 id="title">File Sutra</h1>
   <p id="status" role="status">One scan of your storage. System files are never touched.</p>
   <button id="scan">Scan</button>
   <button id="sort" hidden>Clean up</button>
+  <button id="undo" class="link" hidden>Undo last clean-up</button>
   <canvas id="web"></canvas>
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
     <details><summary>Organise <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop move into folders by type.</p><div class="list" id="moves"></div></details>
   </div>
-  <details><summary>History and settings</summary>
-    <p class="muted">Every clean-up can be undone until you empty the Trash.</p><div class="list" id="past"></div>
-    <p class="muted">Protected: never listed or moved.</p><div class="row"><input type="text" id="keep" placeholder="Folder to protect" aria-label="Folder to protect"><button id="addkeep">Protect</button></div><div class="list" id="kept"></div>
-    <p class="muted">Scan just one folder instead, for example a Google Drive folder.</p><div class="row"><input type="text" id="other" placeholder="Folder path" aria-label="Folder path"></div>
-  </details>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -224,7 +220,7 @@ $("scan").onclick = run(async () => {
   $("scan").disabled = true;
   $("sort").hidden = true;
   try {
-    const r = await post("/auto", { folder: $("other").value.trim() });
+    const r = await post("/auto");
     items = r.items;
     $("main").className = "";
     show();
@@ -250,48 +246,19 @@ $("sort").onclick = run(async () => {
   await listPast();
 });
 
-function listKept(paths) {
-  fill("kept", paths.map(path => {
-    const stop = document.createElement("button");
-    stop.textContent = "Remove";
-    stop.onclick = run(() => saveKept(paths.filter(p => p !== path)));
-    const el = row(path, "");
-    el.append(stop);
-    return el;
-  }), "Nothing protected yet.");
-}
-async function saveKept(paths) {
-  listKept((await post("/protected", { paths })).paths);
-  $("sort").hidden = true;
-  $("status").textContent = "Saved. Scan again to use it.";
-}
-$("addkeep").onclick = run(async () => {
-  const { paths } = await post("/protected");
-  await saveKept(paths.concat($("keep").value));
-  $("keep").value = "";
-});
 async function listPast() {
-  const { history } = await post("/history");
-  fill("past", history.map(h => {
-    const back = document.createElement("button");
-    back.textContent = "Undo";
-    back.onclick = run(async () => {
-      const r = await post("/undo", { id: h.id });
-      $("sort").hidden = true;
-      $("main").className = "empty";
-      $("title").textContent = "Tidyfly";
-      $("status").textContent = `Put back ${r.restored} items.` + (r.left ? ` ${r.left} could not be put back.` : "");
-      await listPast();
-    });
-    const el = row(h.when, `${h.count} items`);
-    el.append(back);
-    return el;
-  }), "No clean-ups yet.");
+  $("undo").hidden = !(await post("/history")).history.length;
 }
-
-run(async () => {
-  listKept((await post("/protected")).paths);
+$("undo").onclick = run(async () => {
+  const r = await post("/undo");
+  $("sort").hidden = true;
+  $("main").className = "empty";
+  $("title").textContent = "File Sutra";
+  $("status").textContent = `Put back ${r.restored} items.` + (r.left ? ` ${r.left} could not be put back.` : "");
   await listPast();
-})();
+});
+
+run(listPast)();
+$("scan").click();  // no setup: opening the app starts the scan
 requestAnimationFrame(draw);
 </script>
