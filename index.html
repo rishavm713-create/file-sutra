@@ -33,6 +33,7 @@
   <h1 id="title">File Sutra</h1>
   <p id="status" role="status">One scan of your storage. System files are never touched.</p>
   <button id="scan" hidden>Scan</button>
+  <button id="organise" hidden>Organise</button>
   <button id="sort" hidden>Clean up</button>
   <button id="undo" class="link" hidden>Undo last clean-up</button>
   <canvas id="web"></canvas>
@@ -233,20 +234,11 @@ $("scan").onclick = run(async () => {
     items = r.items;
     $("main").className = "";
     show();
-    // organising is automatic: it only moves files, and Undo puts them back
     const moves = movePaths();
-    let done = { moved: 0, failed: [] };
-    if (moves.length) {
-      $("title").textContent = "Organising…";
-      await new Promise(next => setTimeout(next, 1200));
-      const keepHere = ticked();
-      done = await post("/sort", { trash: [], skip: keepHere });
-      const kept = new Set(keepHere);
-      fly(path => moves.includes(path) && !kept.has(path));
-    }
-    $("title").textContent = done.moved ? `${done.moved} files organised` : "Already organised";
+    $("title").textContent = moves.length ? `${moves.length} files can be organised` : "Already organised";
+    $("organise").hidden = !moves.length;
     $("status").textContent = `${r.scanned.toLocaleString()} files checked` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "")
-      + (done.failed.length ? ` · ${done.failed.length} could not be moved` : "");
+      + " · nothing has moved yet";
     offer();
     await listPast();
     await listNames();
@@ -255,6 +247,22 @@ $("scan").onclick = run(async () => {
     $("scan").textContent = "Try again";
     throw e;
   }
+});
+
+$("organise").onclick = run(async () => {
+  const moves = movePaths(), left = skipped(), stay = ticked().concat(left), kept = new Set(stay);
+  const count_ = moves.filter(p => !kept.has(p)).length;
+  if (!confirm(`Move ${count_} files into type folders? They stay inside Downloads or Desktop, and Undo puts them back.`)) return;
+  $("organise").disabled = true;
+  const r = await post("/sort", { trash: [], skip: stay });
+  fly(path => moves.includes(path) && !kept.has(path));
+  items.forEach(f => { if (f.action === "move" && !kept.has(f.path)) f.action = "done"; });
+  $("organise").hidden = true;
+  $("organise").disabled = false;
+  $("title").textContent = `${r.moved} files organised`;
+  $("status").textContent = r.failed.length ? `${r.failed.length} could not be moved.` : "Undo puts them back.";
+  await listPast();
+  await listNames();
 });
 
 $("sort").onclick = run(async () => {

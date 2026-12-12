@@ -6,8 +6,7 @@ on the user's computer. A chat website without access to the computer cannot run
 ## Commands
 - `python3 sorter.py --report [folder]` prints JSON of what a scan found. Read only. Start here.
 - `python3 sorter.py --demo` opens the app on made-up sample files.
-- `python3 sorter.py` opens the app. **It organises Downloads and Desktop by itself** (undo is in the page).
-  Ask the user before running this.
+- `python3 sorter.py` opens the app. It scans on open and moves nothing until the user confirms.
 - `python3 test_sorter.py` runs the tests.
 
 ## Rules
