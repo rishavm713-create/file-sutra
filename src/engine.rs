@@ -1007,6 +1007,18 @@ pub fn search(query: &str, kind: &str, deep: bool) -> Vec<Hit> {
         .collect()
 }
 
+/// Full Disk Access is one switch that covers every folder, external drive and Claude's storage.
+/// Reading macOS's own permission list works only with it, and asking this way shows no pop-up.
+pub fn full_access() -> bool {
+    !cfg!(target_os = "macos") || fs::File::open(home().join("Library/Application Support/com.apple.TCC/TCC.db")).is_ok()
+}
+
+/// Opens the one settings page where that switch is.
+pub fn open_access_settings() -> Result<()> {
+    std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").status()?;
+    Ok(())
+}
+
 /// Quick Look on a Mac: a preview, the file is not opened for editing.
 pub fn preview(path: &str) -> Result<()> {
     if cfg!(target_os = "macos") {

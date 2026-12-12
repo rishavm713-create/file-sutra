@@ -94,6 +94,12 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
             app.items.lock().unwrap().retain(|i| Path::new(&i.path).exists());
             to_value(result)?
         }
+        // only the installed app asks: a terminal copy uses the terminal's own access
+        "/access" => json!({ "ok": !std::env::args().any(|a| a == "--app") || full_access() }),
+        "/allow" => {
+            open_access_settings()?;
+            json!({})
+        }
         "/search" => {
             let word = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or("");
             let hits = search(word("q"), word("kind"), data.get("deep").and_then(Value::as_bool).unwrap_or(false));
@@ -238,6 +244,10 @@ fn run(args: &[String]) -> Result<()> {
     // the search list: last time's at once, then fresh, again every ten minutes
     std::thread::spawn(|| {
         load_index();
+        // walking folders before the switch is on would bring up a pop-up for each one
+        while std::env::args().any(|a| a == "--app") && !full_access() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
         loop {
             refresh_index();
             std::thread::sleep(std::time::Duration::from_secs(600));
