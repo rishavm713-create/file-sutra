@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence">
 </p>
 
-<p align="center"><b>Open it and it scans by itself. Nothing moves until you say so.</b></p>
+<p align="center"><b>Open it. It scans and organises by itself. One button frees up space.</b></p>
 
 <p align="center"><img src="docs/demo.gif" alt="Files flying into their folders" width="800"></p>
 
@@ -52,7 +52,7 @@ The report holds your file names, which your agent sends to its AI provider. The
 
 ## You stay in control
 
-- Scanning only reads. Files are organised when you press **Organise** and confirm. **Undo** puts them back.
+- Opening it organises Downloads and Desktop into folders by itself. **Undo** puts them back.
 - Nothing goes to the Trash until you press **Free up** and confirm.
 - Only clearly safe items start ticked. Read the list and untick anything.
 - Nothing is deleted for good. Items go to the Trash (on Windows and Google Drive, a `File Sutra Trash` folder).
