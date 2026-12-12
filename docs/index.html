@@ -12,39 +12,90 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"File Sutra","operatingSystem":"macOS, Windows","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://rishavm713-create.github.io/file-sutra/"}</script>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #fbfbfd; color: #1d1d1f; }
-  main { max-width: 860px; margin: 0 auto; padding: 64px 24px; text-align: center; }
-  h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.1; letter-spacing: -.022em; margin: 0 0 12px; }
-  h2 { font-size: 28px; margin: 56px 0 12px; }
-  p { color: #515154; }
-  img { width: 100%; border-radius: 18px; margin-top: 24px; }
-  a.button { display: inline-block; background: #0071e3; color: #fff; text-decoration: none; border-radius: 980px; padding: 12px 28px; margin: 8px 6px; }
-  a { color: #0066cc; }
-  pre { text-align: left; background: #111114; color: #f5f5f7; border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 14px; }
-  section { text-align: left; }
-  section h2 { text-align: center; }
+  :root { --ink: #1d1d1f; --soft: #6e6e73; --blue: #0071e3; --wash: #f5f5f7; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { font: 19px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  nav { position: sticky; top: 0; z-index: 2; background: rgba(251,251,253,.8); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid #0000000f; }
+  nav div { max-width: 1040px; margin: 0 auto; padding: 12px 22px; display: flex; gap: 22px; align-items: center; font-size: 13px; }
+  nav b { margin-right: auto; font-size: 18px; }
+  nav a { color: var(--ink); text-decoration: none; opacity: .8; }
+  nav a.pill { background: var(--blue); color: #fff; opacity: 1; padding: 4px 14px; border-radius: 980px; }
+  section { padding: 120px 22px; text-align: center; }
+  h1 { font-size: clamp(48px, 9vw, 96px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; }
+  h2 { font-size: clamp(34px, 5.5vw, 56px); line-height: 1.08; letter-spacing: -.025em; font-weight: 600; margin-bottom: 18px; }
+  h3 { font-size: 24px; letter-spacing: -.01em; margin-bottom: 8px; }
+  .lead { font-size: clamp(19px, 2.4vw, 24px); color: var(--soft); max-width: 640px; margin: 20px auto 0; }
+  .go { display: inline-flex; gap: 22px; margin-top: 30px; align-items: center; }
+  .btn { background: var(--blue); color: #fff; padding: 12px 24px; border-radius: 980px; text-decoration: none; font-size: 17px; }
+  .more { color: #0066cc; text-decoration: none; font-size: 17px; }
+  .stage { max-width: 1040px; margin: 64px auto 0; display: block; width: 100%; border-radius: 28px; box-shadow: 0 50px 100px -40px #00000059; }
+  .dark { background: #000; color: #f5f5f7; } .dark .lead, .dark p { color: #a1a1a6; }
+  .wash { background: var(--wash); }
+  .grid { max-width: 1040px; margin: 56px auto 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; text-align: left; }
+  .card { grid-column: span 2; background: #fff; border-radius: 28px; padding: 34px 32px; font-size: 17px; overflow: hidden; }
+  .card p { color: var(--soft); }
+  .wide { grid-column: span 3; }
+  .card img { width: 100%; margin-top: 24px; border-radius: 14px; border: 1px solid #0000000f; display: block; }
+  .big { font-size: 56px; font-weight: 600; letter-spacing: -.03em; line-height: 1; margin-bottom: 16px; background: linear-gradient(90deg, #0071e3, #af52de 55%, #ff375f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  pre { max-width: 760px; margin: 14px auto 0; text-align: left; background: #161617; color: #f5f5f7; border-radius: 16px; padding: 20px 22px; overflow-x: auto; font: 14px/1.6 ui-monospace, "SF Mono", Consolas, monospace; }
+  .os { margin-top: 36px; font-size: 14px; color: var(--soft); }
+  details { max-width: 720px; margin: 0 auto; text-align: left; border-bottom: 1px solid #d2d2d7; }
+  summary { cursor: pointer; padding: 22px 0; font-weight: 600; }
+  details p { padding-bottom: 22px; color: var(--soft); font-size: 17px; }
+  footer { padding: 34px 22px 60px; background: var(--wash); color: var(--soft); font-size: 12px; text-align: center; }
+  footer a { color: var(--soft); }
+  @media (max-width: 800px) { .card, .wide { grid-column: span 6; } section { padding: 80px 18px; } nav a.hide { display: none; } }
 </style>
+<body>
+<nav><div><b>File Sutra</b><a class="hide" href="#features">Features</a><a class="hide" href="#safety">Safety</a><a class="hide" href="https://github.com/rishavm713-create/file-sutra">GitHub</a><a class="pill" href="#install">Get it</a></div></nav>
 <main>
-  <h1>Organise your files.<br>Free up space.</h1>
-  <p>File Sutra is a free, open-source file organizer and disk cleaner for Mac and Windows. No account, no upload.</p>
-  <a class="button" href="https://github.com/rishavm713-create/file-sutra/releases/latest">Download</a>
-  <a class="button" href="https://github.com/rishavm713-create/file-sutra">View on GitHub</a>
-  <img src="demo.gif" alt="File Sutra moving files from a cloud into type folders">
-  <section>
-    <h2>Install in one command</h2>
-    <p>You need <a href="https://www.python.org/downloads/">Python 3</a>. Mac, in Terminal:</p>
-    <pre>curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash</pre>
-    <p>Windows, in PowerShell:</p>
-    <pre>irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex</pre>
-    <h2>How do I organise a messy Downloads folder?</h2>
-    <p>Open File Sutra. It scans, then sorts the loose files in Downloads and Desktop into folders by type, inside those same folders, <strong>without asking first</strong>. Undo puts them back.</p>
-    <h2>How do I find duplicate files?</h2>
-    <p>File Sutra lists byte-for-byte copies (same size, then SHA-256). Similar names do not count.</p>
-    <h2>How do I free up storage safely?</h2>
-    <p>It lists caches, unfinished downloads, old installers and copies with a reason for each. Clearly safe ones start ticked. Nothing goes to the Trash until you press Free up and confirm, and space returns when you empty the Trash.</p>
-    <h2>Limits</h2>
-    <p>It sorts by file type and name and does not read what is inside your files. The Windows file logic is tested automatically; the Windows screen has not been tried on a real PC.</p>
-  </section>
+<section>
+  <h1>Messy files.<br>Sorted.</h1>
+  <p class="lead">File Sutra is a free file organizer and disk cleaner for Mac and Windows. Open it and watch your files fly into place.</p>
+  <div class="go"><a class="btn" href="#install">Get File Sutra</a><a class="more" href="#features">See what it does &rsaquo;</a></div>
+  <video class="stage" src="demo.mp4" poster="screen.png" autoplay muted loop playsinline aria-label="File Sutra organising sample files"></video>
+</section>
+<section class="wash" id="features">
+  <h2>One scan.<br>Everything handled.</h2>
+  <div class="grid">
+    <div class="card wide"><h3>Organises by itself</h3><p>Loose files in Downloads and Desktop go into folders by type, inside those same folders. One Undo puts them back.</p><img src="shot-organised.png" alt="Folders filled with organised files" loading="lazy"></div>
+    <div class="card wide"><h3>Tells you what is safe to delete</h3><p>Caches, old installers, unfinished downloads and exact copies, each with a reason. Nothing goes until you say so.</p><img src="shot-safe.png" alt="Safe to delete list with ticked items" loading="lazy"></div>
+    <div class="card wide"><h3>Better names</h3><p>Cleans messy file names and dates your screenshots and camera photos. Only the ones you tick.</p><img src="shot-names.png" alt="Suggested new file names" loading="lazy"></div>
+    <div class="card wide"><div class="big">SHA-256</div><h3>Real duplicates only</h3><p>Two files count as copies only when every byte matches. A similar name is never enough, and one copy is always kept.</p></div>
+    <div class="card"><h3>Large files</h3><p>See the biggest files and old chats in one Review list. They are never ticked for you.</p></div>
+    <div class="card"><h3>Any drive</h3><p>Pendrives, SSDs and hard disks are scanned along with your computer.</p></div>
+    <div class="card"><h3>AI tool storage</h3><p>Shows old Claude chat logs and app caches. Downloaded AI models stay unticked.</p></div>
+    <div class="card wide"><h3>Works with coding agents</h3><p>Claude Code, Codex and others can read a report of your storage without changing anything.</p></div>
+    <div class="card wide"><h3>Private</h3><p>No account and no upload. Your files never leave your computer.</p></div>
+  </div>
+</section>
+<section class="dark" id="safety">
+  <h2>Careful by design.</h2>
+  <p class="lead">Nothing is deleted for good. Items go to the Trash only after you confirm, and every move can be undone until you empty it.</p>
+  <div class="grid">
+    <div class="card" style="background:#161617"><h3>System left alone</h3><p>Operating system files and apps are never scanned for removal.</p></div>
+    <div class="card" style="background:#161617"><h3>Projects left alone</h3><p>Code, Premiere and After Effects project folders are not rearranged.</p></div>
+    <div class="card" style="background:#161617"><h3>Secrets left alone</h3><p>Password files, keys and certificates are never listed or moved.</p></div>
+  </div>
+</section>
+<section id="install">
+  <h2>Ready in one command.</h2>
+  <p class="lead">Nothing else to install.</p>
+  <p class="os">Mac &middot; Terminal</p>
+  <pre>curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash</pre>
+  <p class="os">Windows &middot; PowerShell</p>
+  <pre>irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex</pre>
+</section>
+<section class="wash">
+  <h2>Questions.</h2>
+  <details><summary>Is it really free?</summary><p>Yes. File Sutra is open source under the MIT licence.</p></details>
+  <details><summary>Does it move files without asking?</summary><p>Yes, for one thing: when you open it, it sorts loose files in Downloads and Desktop into type folders. Undo puts them back. Sending anything to the Trash always needs your confirmation.</p></details>
+  <details><summary>When do I get the space back?</summary><p>After you empty the Trash. On Windows, removed items sit in a File Sutra Trash folder until you delete it.</p></details>
+  <details><summary>Does it read inside my files?</summary><p>It sorts by name and type. To confirm duplicates it compares the bytes on your computer, and sends nothing anywhere.</p></details>
+  <details><summary>Has it been tested on Windows?</summary><p>The file logic is tested automatically on Windows. The screen has not yet been tried on a real Windows PC.</p></details>
+</section>
 </main>
+<footer>File Sutra &middot; MIT licence &middot; <a href="https://github.com/rishavm713-create/file-sutra">Source on GitHub</a></footer>
+</body>
 </html>

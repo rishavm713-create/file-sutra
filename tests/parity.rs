@@ -252,7 +252,7 @@ fn parity_with_python() {
     assert!(check_folder(mine.join("Trip")).is_ok());
     let expect = if cfg!(windows) { home.join(TRASH_NAME) } else { mine.join(TRASH_NAME) };
     assert_eq!(trash_for(&mine.join("Trip/a.jpg")), expect);
-    assert!(places()["places"].as_array().unwrap().iter().any(|p| p.as_str() == mine.to_str()));
+    assert!(places()["places"].as_array().unwrap().iter().any(|p| p.as_str().is_some_and(|s| std::path::Path::new(s) == mine)));
     for bad in [home.join("Library"), mine.parent().unwrap().to_path_buf()] {
         assert!(check_folder(&bad).is_err(), "accepted {}", bad.display());
     }
