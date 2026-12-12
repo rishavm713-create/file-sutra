@@ -1,133 +1,119 @@
 <p align="center">
-  <img src="docs/icon.png?v=3" alt="File Sutra logo" width="160">
+  <img src="docs/icon.png?v=3" alt="File Sutra logo" width="140">
+</p>
+
+<h1 align="center">File Sutra</h1>
+
+<p align="center">
+  <b>Every file, in its place.</b><br>
+  A free file organizer and disk cleaner for Mac and Windows.<br>
+  Open it, and your messy folders sort and rename themselves.
 </p>
 
 <p align="center">
   <a href="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
-  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-supported-111114" alt="macOS and Windows">
-  <img src="https://img.shields.io/badge/local--first-no%20account-0071e3" alt="Local first, no account">
+  <a href="https://github.com/rishavm713-create/file-sutra/releases/latest"><img src="https://img.shields.io/github/v/release/rishavm713-create/file-sutra?color=4f9dff" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-111114" alt="macOS and Windows">
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/made%20with-Claude%20Code-d97757" alt="Made with Claude Code"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence"></a>
 </p>
 
-<h1 align="center">File Sutra</h1>
-<p align="center"><strong>A local-first file organizer and storage assistant.</strong><br>
-Scan your files, find clutter, and bring order to your drives.</p>
-
 <p align="center">
-  <img src="docs/demo.gif" alt="File Sutra organising files into folders" width="800">
-</p>
-
-<p align="center">
-  <a href="#installation"><strong>Install</strong></a> ·
+  <a href="https://rishavm713-create.github.io/file-sutra/"><b>Website</b></a> ·
+  <a href="#install">Install</a> ·
   <a href="#what-it-does">Features</a> ·
-  <a href="#safety-and-limitations">Safety</a> ·
-  <a href="https://github.com/rishavm713-create/file-sutra/issues">Report a bug</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#what-it-never-touches">Safety</a> ·
+  <a href="#questions">Questions</a>
 </p>
 
-## Why File Sutra?
+<p align="center">
+  <img src="docs/demo.gif" alt="Loose files flying into folders by type" width="900">
+</p>
 
-Files accumulate across Downloads, Desktop, external drives and developer workflows. File Sutra is an open-source utility designed to help you inspect storage, organise common files and identify cleanup opportunities without sending your files to a File Sutra cloud service.
+## Install
 
-- **Organise:** group loose files by type.
-- **Find clutter:** review large files, duplicates and selected cleanup candidates.
-- **Understand storage:** scan local folders and connected drives.
-- **Work locally:** no File Sutra account or hosted service is required.
-- **Use with coding agents:** expose a read-only JSON report that an AI coding agent can inspect when you choose to share it.
+One command downloads it, installs it as a normal app and opens it.
 
-## Installation
-
-One command installs File Sutra as a normal app: in Applications on a Mac, in the Start menu on Windows.
-No Terminal after that, no Python, no AI agent, no account.
-
-### macOS
+**Mac** (Terminal)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash
 ```
 
-### Windows
+**Windows** (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex
 ```
 
+After that, open **File Sutra** from Applications or the Start menu. No account, no Python, no AI agent.
+
+> [!IMPORTANT]
+> It starts working as soon as it opens: loose files are moved into folders and messy names are tidied.
+> **Undo** puts them back.
+
 ## What it does
 
-| Capability | What to expect |
+| | |
 |---|---|
-| File organisation | Sorts supported loose files into category folders. |
-| Duplicate detection | Checks candidate duplicates using file size and SHA-256. |
-| Storage review | Surfaces large files and selected cleanup candidates. |
-| External storage | Can scan supported connected drives. |
-| Project protection | Recognises common project markers and bundled folders to avoid splitting them. |
-| Recovery | Maintains operation history and supports undo for supported actions. |
-| Agent workflow | `filesutra --report` prints a read-only JSON report. |
+| 🗂 **Organises** | Loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives go into folders by type, in the same place. |
+| ✏️ **Renames** | Cleans messy names and dates screenshots and camera photos. |
+| 🔍 **Finds real duplicates** | Same size, then SHA-256. A similar name is never enough, and one copy is always kept. |
+| 🧹 **Frees space** | Lists caches, old installers, unfinished downloads and copies, each with a reason. |
+| 🎬 **Respects creative work** | PSDs go to Design. Beside a Premiere, After Effects or Resolve project, footage, images and audio stay put so links do not break. |
+| 💾 **Any drive** | Pendrives, SSDs and hard disks are included. |
+| 🔒 **Private** | Everything happens on your computer. Nothing is uploaded. |
 
-## Use with Claude Code, Codex or another coding agent
+## What it never touches
 
-Run the report yourself:
+- System files, apps and photo libraries.
+- Folders you made: only loose files are moved.
+- Code projects.
+- Password files, keys and certificates.
+- Your Trash decision: nothing goes there until you confirm, and File Sutra never deletes for good.
+
+Keep a backup of anything important. Cloud-synced folders sync the changes to your other devices.
+
+## For coding agents
+
+File Sutra needs no AI. If you want advice from Claude Code, Codex or another agent, it can read a report that changes nothing:
 
 ```bash
-# Mac
 ~/Applications/"File Sutra.app"/Contents/MacOS/filesutra --report
-# Windows
-& "$HOME\\FileSutra\\filesutra.exe" --report
 ```
 
-You can then choose whether to share the report with an AI coding agent. The report can contain file names and paths, so review it before sharing. File Sutra itself does not upload the report to an AI provider.
-
-Suggested agent prompt:
-
-```text
-Review this File Sutra report. Explain what is taking up space and identify
-safe, reversible cleanup opportunities. Do not move, rename or delete anything.
-Wait for my explicit approval before proposing any operation.
+```powershell
+& "$HOME\FileSutra\filesutra.exe" --report
 ```
 
-## Safety and limitations
+The report holds file names and paths, so read it before you share it.
 
-File operations can have consequences. Read these notes before running the interactive application.
+## Questions
 
-- **Organises by itself:** opening the app sorts loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives into type folders in the same place and tidies messy file names. Undo puts them back.
-- Nothing goes to the Trash without your confirmation. Undo is not a substitute for a backup.
-- **Creative work:** Photoshop and other design files go into a Design folder. Beside a Premiere, After Effects or Resolve project, the project, footage, images and audio stay where they are so links do not break; only papers, archives and installers are sorted.
-- Moving files referenced by another application can break links. Keep media and assets together with their project files.
-- System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.
-- Cloud-synced folders may sync file changes to other devices.
-- Windows file logic is covered by CI; the Windows interface has not had the same level of hands-on validation as macOS.
-- File Sutra is not a backup product. Keep independent backups of important data.
+**When do I get the space back?** After you empty the Trash. On Windows, removed items wait in a `File Sutra Trash` folder.
 
-Review the list before you confirm a clean-up.
+**Why did a folder stay unsorted?** It may hold a code or video project, or it is a folder you made.
 
-## Development
+**Is Windows tested?** The file logic is tested on every change. The Windows app has not yet been tried on a real PC.
 
-Run the test suite:
+## Build it yourself
 
 ```bash
 cargo test
+cargo run --release -- --demo   # sample files only
 ```
 
-The GitHub Actions workflow runs the file-logic tests on macOS and Windows.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Bugs and ideas are welcome in [Issues](https://github.com/rishavm713-create/file-sutra/issues).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
-
-## Community
-
-- [Bug reports](https://github.com/rishavm713-create/file-sutra/issues/new?template=bug_report.md)
-- [Feature requests](https://github.com/rishavm713-create/file-sutra/issues/new?template=feature_request.md)
-- [Discussions](https://github.com/rishavm713-create/file-sutra/discussions)
-- [Releases](https://github.com/rishavm713-create/file-sutra/releases)
-
-If File Sutra is useful, consider starring the repository. Stars help other people discover the project, and thoughtful bug reports, documentation improvements and code contributions help make it better.
+If File Sutra helped you, a ⭐ helps other people find it.
 
 ## Credits
 
-The idea was inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter). The connected visual direction takes inspiration from graph-based knowledge interfaces such as [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian). File Sutra's code is written separately and is MIT-licensed.
+Inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter); the linked-web look takes cues from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian). The code is written separately, under the MIT licence.
 
 ---
 
-Website: https://rishavm713-create.github.io/file-sutra/
-
-A [SUTRA INTELLIGENCE](https://rishavm713-create.github.io/sutra-intelligence-site/) product · Created by [Rishav Mishra](https://github.com/rishavm713-create) · [Portfolio](https://rishavm713-create.github.io/) · [Token Zombie](https://rishavm713-create.github.io/token-zombie/) · [EditSutra](https://editsutra.github.io/)
+<p align="center">
+  A <a href="https://rishavm713-create.github.io/sutra-intelligence-site/">SUTRA INTELLIGENCE</a> product · Created by <a href="https://github.com/rishavm713-create">Rishav Mishra</a><br>
+  <a href="https://rishavm713-create.github.io/">Portfolio</a> · <a href="https://rishavm713-create.github.io/token-zombie/">Token Zombie</a> · <a href="https://editsutra.github.io/">EditSutra</a>
+</p>
