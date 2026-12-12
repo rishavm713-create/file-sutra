@@ -362,6 +362,20 @@ fn keep_together(items: &mut [Item], named: &mut HashSet<String>) {
     }
 }
 
+fn is_link(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// True when reaching `dir` goes through a link: a stick could point "Photos" anywhere.
+/// The folders directly in your home folder may be links you made yourself.
+fn through_link(dir: &Path) -> bool {
+    let home = resolve(&home());
+    let drives = drives();
+    dir.ancestors()
+        .take_while(|a| *a != home && a.parent() != Some(home.as_path()) && !drives.iter().any(|d| d == a))
+        .any(is_link)
+}
+
 fn is_project(entries: &[Entry]) -> bool {
     entries.iter().any(|e| {
         e.name == ".git" || one_of(PROJECT_FILES, &e.name) || one_of(PROJECT_EXTS, &suffix(&e.name).to_lowercase())
@@ -890,6 +904,9 @@ fn smart(items: &mut Vec<Item>, tidy: &[PathBuf], keep: &[PathBuf], linked: &Has
     for root in tidy {
         for (cat, _) in CATEGORIES {
             let folder = root.join(cat);
+            if is_link(&folder) {
+                continue;
+            }
             let Some(inside) = entries(&folder) else { continue };
             if is_project(&inside) || is_protected(&folder, keep) {
                 continue;
@@ -1089,26 +1106,20 @@ pub fn update() -> Result<()> {
     Ok(())
 }
 
-/// The key that opens the page: made once, readable only by you.
-pub fn page_key() -> Result<String> {
+/// The app's own folder. Its history and logs list your file names, so only you may look.
+pub fn own_folder() -> Result<PathBuf> {
     let dir = home().join("FileSutra");
-    let file = dir.join("key");
-    if let Ok(old) = fs::read_to_string(&file) {
-        let old = old.trim();
-        if old.len() == 32 && old.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Ok(old.to_string());
-        }
-    }
+    fs::create_dir_all(&dir)?;
+    #[cfg(unix)]
+    fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    Ok(dir)
+}
+
+/// 32 random characters that open the page, new every run.
+pub fn new_key() -> Result<String> {
     let mut secret = [0u8; 16];
     getrandom::fill(&mut secret).map_err(|e| Error(e.to_string()))?;
-    let key: String = secret.iter().map(|b| format!("{b:02x}")).collect();
-    fs::create_dir_all(&dir)?;
-    let mut open = fs::OpenOptions::new();
-    open.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
-    io::Write::write_all(&mut open.open(&file)?, key.as_bytes())?;
-    Ok(key)
+    Ok(secret.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Quick Look on a Mac: a preview, the file is not opened for editing.
@@ -1341,6 +1352,9 @@ fn append(path: &Path, line: &str) -> io::Result<()> {
 }
 
 fn move_into(src: &Path, dst_dir: &Path, journal: &Path, name: &str) -> io::Result<PathBuf> {
+    if through_link(dst_dir) {
+        return Err(io::Error::other("the folder it would go to is a link"));
+    }
     fs::create_dir_all(dst_dir)?;
     let name = if name.is_empty() { name_of(src) } else { name.into() };
     // a change of capitals only is the same file to the disk, so it needs no new number
@@ -1395,6 +1409,9 @@ pub fn apply(items: &[Item], trash: &[String], trash_dir: Option<&Path>, skip: &
             continue;
         }
         let moved = (|| {
+            if is_protected(src, &kept()) {
+                return Err(io::Error::other("it is protected now"));
+            }
             if it.action == "empty" && !is_empty(src) {
                 return Err(io::Error::other("it is no longer empty"));
             }
@@ -1533,7 +1550,11 @@ pub fn protected() -> Vec<String> {
     match fs::read_to_string(protected_file()) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => vec![],
         // unreadable or damaged: we cannot know what to leave alone, so leave everything
-        read => read.ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| vec![text(&resolve(&home())), VOLUMES.to_string()]),
+        read => read.ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| {
+            let mut all = vec![text(&resolve(&home())), VOLUMES.to_string()];
+            all.extend(drives().iter().map(|d| text(d)));
+            all
+        }),
     }
 }
 
@@ -1661,7 +1682,7 @@ pub fn names(only: Option<&Path>) -> Result<Vec<Suggestion>> {
     let mut out = vec![];
     let types: Vec<&str> = CATEGORIES.iter().map(|c| c.0).chain(EXTRA).collect();
     for root in roots {
-        let folders = std::iter::once(root.clone()).chain(types.iter().map(|n| root.join(n)).filter(|p| p.is_dir()));
+        let folders = std::iter::once(root.clone()).chain(types.iter().map(|n| root.join(n)).filter(|p| p.is_dir() && !is_link(p)));
         for folder in folders {
             let found = listing(&folder)?;
             // renaming media that a project file links to would break the project
@@ -1705,6 +1726,10 @@ pub fn rename(suggestions: &[Suggestion], chosen: &[String]) -> Result<Renamed> 
     let mut done = Renamed { renamed: 0, failed: vec![] };
     for s in suggestions.iter().filter(|s| chosen.contains(s.path.as_str())) {
         let src = Path::new(&s.path);
+        if is_protected(src, &kept()) {
+            done.failed.push(format!("{}: it is protected now", s.name));
+            continue;
+        }
         match move_into(src, src.parent().unwrap_or(src), &journal, &s.new) {
             Ok(_) => done.renamed += 1,
             Err(e) => done.failed.push(reason(src, &e)),

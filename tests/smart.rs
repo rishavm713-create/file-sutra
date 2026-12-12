@@ -68,6 +68,15 @@ fn files_go_to_their_right_home() {
     fs::rename(home.join("Movies/Elsewhere"), home.join("Movies/Series")).unwrap();
     undo("").unwrap();
     assert!(home.join("Downloads/Show.S01E02.mkv").is_file(), "undo remembered it");
+    // a linked folder must never be followed, in or out
+    #[cfg(unix)]
+    {
+        put("Private/CV resume.pdf", "p");
+        std::os::unix::fs::symlink(home.join("Private"), home.join("Downloads/Code")).unwrap();
+        let linked = filesutra::scan(None, false).unwrap();
+        apply(&linked.items, &[], None, &[]).unwrap();
+        assert!(home.join("Private/CV resume.pdf").is_file());
+    }
     fs::write(base.join("protected.json"), "{broken").unwrap();
     assert!(filesutra::scan(None, false).unwrap().items.iter().all(|i| i.action != "move"), "a damaged list protects all");
     fs::remove_dir_all(base).unwrap();

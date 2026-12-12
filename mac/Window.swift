@@ -6,17 +6,25 @@ import WebKit
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
     var window: NSWindow!
     var web: WKWebView!
-    // the engine writes the key; without it the page stays shut
-    var page: URLRequest {
-        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("FileSutra/key")
-        let key = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return URLRequest(url: URL(string: "http://127.0.0.1:8770/?k=\(key.filter { $0.isHexDigit })")!)
-    }
+    // the engine tells us, and only us, where its page is
+    var page: URLRequest?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let engine = Process()
         engine.executableURL = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("filesutra")
         engine.arguments = ["--app", "--no-open"] + CommandLine.arguments.dropFirst().filter { $0 == "--demo" }
+        let output = Pipe()
+        engine.standardOutput = output
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let said = String(data: handle.availableData, encoding: .utf8) ?? ""
+            guard let line = said.split(separator: "\n").first(where: { $0.hasPrefix("http://127.0.0.1:") }),
+                  let url = URL(string: String(line)) else { return }
+            handle.readabilityHandler = nil
+            DispatchQueue.main.async {
+                self?.page = URLRequest(url: url)
+                self?.web.load(URLRequest(url: url))
+            }
+        }
         try? engine.run()
 
         web = WKWebView(frame: .zero)
@@ -29,12 +37,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        web.load(page)
     }
 
     // the engine may still be starting
     func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.web.load(self.page) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if let page = self.page { self.web.load(page) } }
     }
 
     // a web view shows no confirm() dialog unless the app draws it

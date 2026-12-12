@@ -1,4 +1,5 @@
 //! Usage: filesutra [--demo] [--no-open] [--app: quit after the window closes] | --report [folder]  (report: JSON, changes nothing)
+use std::fs::File;
 use filesutra::*;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -11,6 +12,7 @@ const PORT: u16 = 8770;
 const PAGE: &str = include_str!("../index.html");
 
 struct App {
+    port: u16,
     token: String,
     start: Vec<String>,
     // the last plan shown; only these files can be moved or previewed
@@ -153,7 +155,7 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
 
 fn handle(app: &App, mut request: Request) {
     let host = header(&request, "Host");
-    let local = host == format!("127.0.0.1:{PORT}") || host == format!("localhost:{PORT}");
+    let local = host == format!("127.0.0.1:{}", app.port) || host == format!("localhost:{}", app.port);
     let url = request.url().to_string();
     let not_found = json!({"error": "Not found"});
     match request.method() {
@@ -227,21 +229,30 @@ fn run(args: &[String]) -> Result<()> {
         config.protected = Some(data.join("protected.json"));
         config.log_dir = Some(data);
     }
-    let url = format!("http://127.0.0.1:{PORT}");
-    let key = page_key()?;
-    let url = format!("{url}/?k={key}");
-    let server = match Server::http(("127.0.0.1", PORT)) {
-        Ok(server) => server,
-        // opened a second time: show the window of the one already running
-        Err(_) if args.iter().any(|a| a == "--app") => {
-            if !args.iter().any(|a| a == "--no-open") {
-                open_browser(&url);
-            }
-            return Ok(());
+    let windowed = args.iter().any(|a| a == "--app");
+    let folder = own_folder()?;
+    // the app runs once: whoever holds the lock owns the address written beside it
+    let lock = File::options().create(true).write(true).truncate(false).open(folder.join("lock"))?;
+    let address = folder.join("url");
+    if windowed && lock.try_lock().is_err() {
+        let url = std::fs::read_to_string(&address)?;
+        println!("{url}");
+        if !args.iter().any(|a| a == "--no-open") {
+            open_browser(&url);
         }
-        Err(e) => return Err(Error(format!("Cannot use port {PORT}: {e}"))),
-    };
+        return Ok(());
+    }
+    // the app takes any free port, so no other program can be waiting on it
+    let server = Server::http(("127.0.0.1", if windowed { 0 } else { PORT }))
+        .map_err(|e| Error(format!("Cannot start: {e}")))?;
+    let port = server.server_addr().to_ip().map_or(PORT, |a| a.port());
+    let key = new_key()?;
+    let url = format!("http://127.0.0.1:{port}/?k={key}");
+    if windowed {
+        std::fs::write(&address, &url)?;
+    }
     let app = Arc::new(App {
+        port,
         token: key,
         start,
         items: Mutex::default(),
@@ -274,7 +285,11 @@ fn run(args: &[String]) -> Result<()> {
             }
         });
     }
-    println!("File Sutra is running: {url}  (close this window to stop)");
+    if windowed {
+        println!("{url}"); // the Mac window reads this line
+    } else {
+        println!("File Sutra is running: {url}  (close this window to stop)");
+    }
     if !args.iter().any(|a| a == "--no-open") {
         open_browser(&url);
     }
