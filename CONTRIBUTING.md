@@ -15,7 +15,7 @@ Thanks for helping improve File Sutra. Contributions of code, documentation, tes
 File Sutra handles personal files. Safety is a product requirement, not an optional enhancement.
 
 - Read-only scanning must not modify files.
-- Never delete or overwrite user data. Trash and rename need the user to confirm; organising by type may run by itself and must be undoable.
+- Never delete or overwrite user data. Trash needs the user to confirm; organising and renaming may run by themselves and must be undoable.
 - Show a clear preview of the exact paths and operations before execution.
 - Destructive actions must have a separate confirmation.
 - Preserve an operation log and provide recovery where technically possible.

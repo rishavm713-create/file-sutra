@@ -39,7 +39,7 @@
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
-    <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Tick the ones you want. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
+    <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Messy names are fixed by themselves. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
   <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
   </div>
 </main>
@@ -229,13 +229,14 @@ function offer() {
 
 $("scan").onclick = run(async () => {
   $("scan").hidden = true;
-  $("status").textContent = "Scanning. This can take a few minutes.";
+  $("status").textContent = "Organising your Downloads and Desktop…";
   try {
-    const r = await post("/auto");
+    // those two folders first: seconds, not minutes
+    let r = await post("/auto", { quick: true });
     items = r.items;
     $("main").className = "";
     show();
-    // organising is automatic: it only moves files, and Undo puts them back
+    // organising and naming are automatic: nothing is removed, and Undo puts it all back
     const moves = movePaths();
     let done = { moved: 0, failed: [] };
     if (moves.length) {
@@ -246,9 +247,17 @@ $("scan").onclick = run(async () => {
       const kept = new Set(keepHere);
       fly(path => moves.includes(path) && !kept.has(path));
     }
-    $("title").textContent = done.moved ? `${done.moved} files organised` : "Already organised";
+    const { names } = await post("/names");
+    const named = names.length ? await post("/rename", { paths: names.map(f => f.path) }) : { renamed: 0, failed: [] };
+    const tidied = `${done.moved} files organised · ${named.renamed} renamed`;
+    $("title").textContent = done.moved || named.renamed ? tidied : "Already organised";
+    $("status").textContent = "Now looking for duplicates, caches and safe-to-delete files…";
+    r = await post("/auto");
+    items = r.items;
+    show();
+    const failed = done.failed.length + named.failed.length;
     $("status").textContent = `${r.scanned.toLocaleString()} files checked` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "")
-      + (done.failed.length ? ` · ${done.failed.length} could not be moved` : "");
+      + (failed ? ` · ${failed} could not be changed` : "");
     offer();
     await listPast();
     await listNames();

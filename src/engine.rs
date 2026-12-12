@@ -741,10 +741,16 @@ fn tidy_folders() -> Vec<PathBuf> {
 /// One scan for everything: what can be cleaned, and how Downloads and Desktop would be tidied.
 /// Only clearly safe things are marked "tick". Nothing changes until the user confirms.
 pub fn auto(only: Option<&Path>) -> Result<Scan> {
+    scan(only, only.is_none())
+}
+
+/// Just Downloads and Desktop (or `only`): takes seconds, so organising need not wait for the whole disk.
+pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
     let mut tidy = only.map_or_else(tidy_folders, |p| vec![p.to_path_buf()]);
-    let mut result = match only {
-        Some(_) => Scan { items: vec![], scanned: 0, used: 0, total: 0 },
-        None => whole_storage(1_000_000, 150),
+    let mut result = if whole {
+        whole_storage(1_000_000, 150)
+    } else {
+        Scan { items: vec![], scanned: 0, used: 0, total: 0 }
     };
     let keep = kept();
     tidy.retain(|t| !is_protected(t, &keep));

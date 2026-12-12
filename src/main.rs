@@ -80,7 +80,8 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
                 Some(f) => Some(check_folder(f)?),
                 None => start()?,
             };
-            let result = auto(only.as_deref())?;
+            let quick = data.get("quick").and_then(Value::as_bool).unwrap_or(false);
+            let result = scan(only.as_deref(), only.is_none() && !quick)?;
             *app.items.lock().unwrap() = result.items.clone();
             to_value(result)?
         }
