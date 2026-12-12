@@ -1,96 +1,67 @@
-# File Sutra
+<p align="center"><img src="docs/cover.png" alt="File Sutra: one scan, a clean computer" width="100%"></p>
 
-**Watch your files fly into their folders.**
+<p align="center">
+  <a href="https://github.com/rishavm713-create/file-sutra/actions"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
+  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-111114" alt="macOS and Windows">
+  <img src="https://img.shields.io/badge/no%20cloud%2C%20no%20account-0071e3" alt="No cloud, no account">
+  <img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence">
+</p>
 
-Tidies a folder, pendrives, SSDs and hard disks on Mac or Windows. It shows the whole plan first,
-moves nothing until you say yes, and draws your files flying into their folders.
+<p align="center"><b>Open it. It scans by itself. Press one button.</b></p>
 
-![Demo](docs/demo.gif)
+<p align="center"><img src="docs/demo.gif" alt="Files flying into their folders" width="800"></p>
 
-[Video (MP4)](docs/demo.mp4), recorded on made-up sample files.
+## Install
 
-No AI, no account, no upload. Plain Python, nothing to install beyond Python 3.
-
-## Install in one command
-
-Mac (Terminal):
+**Mac** (Terminal)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash
 ```
 
-Windows (PowerShell):
+**Windows** (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex
 ```
 
-This puts File Sutra in a `FileSutra` folder in your home folder and opens it. You need Python 3.
-
-## You stay in control
-
-- Nothing moves until you press **Clean up** and confirm.
-- Only clearly safe things start ticked. Untick anything.
-- Untick any file you want left where it is.
-- Nothing is ever deleted for good.
-- Empty folders are listed, and removed only if you tick them.
-- System files, apps, projects, photo libraries, passwords and certificates are left alone automatically.
-- **Undo** puts the last clean-up back.
-
-## Use it
-
-Open it and the scan starts by itself. File Sutra checks your whole storage, ticks only what is clearly safe (caches, and leftovers
-and copies in Downloads and Desktop), and plans how to organise those two folders. Press **Clean up** and
-confirm. System files are never touched, and everything goes to the Trash, so it can be undone.
-
-```bash
-git clone https://github.com/rishavm713-create/file-sutra
-```
-```bash
-python3 file-sutra/sorter.py
-```
-
-On Windows you can also double-click `Open File Sutra.bat`. On a Mac, double-click
-`Open File Sutra.command`.
+You need [Python 3](https://www.python.org/downloads/). Nothing else is installed.
 
 ## What it does
 
-- Sorts loose files into Photos, Screenshots, Invoices, Videos, PDFs, Documents and more.
-- Finds exact copies (same size, then SHA-256). Similar names do not count.
-- Removes copies, and anything you tick, without deleting for good: on a Mac they go to the Trash;
-  on Windows they go to a `File Sutra Trash` folder on the same drive (USB drives have no Recycle Bin).
-  Check it, then delete it yourself.
-- Lists your biggest files and old installers. They stay unless you tick them.
-- Keeps both files when two have the same name (adds a number).
-- Writes every move to `cleanup-log-….txt` on your Desktop, and can undo any past sort.
-- Leaves projects (git, Premiere, After Effects and the like), apps and photo libraries alone.
-- Skips files that are only in iCloud, so nothing gets downloaded.
+| | |
+|---|---|
+| **One scan** | Your whole storage and any connected pendrive, SSD or hard disk. |
+| **Safe to delete** | App caches, unfinished downloads, old installers and exact copies, each with a reason. |
+| **Review** | Large files and old chats, never ticked for you. |
+| **Organise** | Loose files in Downloads and Desktop move into folders by type. |
+| **Claude storage** | Old chat logs and caches. Memory, settings and skills are never listed. |
 
-Space comes back only after you empty the Trash (with the drive still connected).
+## You stay in control
 
-## Google Photos
+- Nothing changes until you press **Clean up** and confirm.
+- Only clearly safe items start ticked. Read the list and untick anything.
+- Nothing is deleted for good. Items go to the Trash (on Windows and Google Drive, a `File Sutra Trash` folder).
+- **Undo** puts the last clean-up back, until you empty the Trash.
+- System files, apps, projects, photo libraries, passwords and certificates are left alone.
+- Plain Python. No AI, no upload, no account.
 
-- **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
-  and sort that. Your online library is not changed.
+## Speed
 
-## Caches and Claude storage
+On an Apple silicon Mac, a scan of about 70,000 files took 38 seconds. An external SSD with 11,000 files
+adds about a minute. Slow USB sticks and hard disks take longer.
 
-**Scan whole storage** checks your files and other drives (never system files), sorts what it finds
-into **Safe to delete** and **Check first**, and moves nothing. It includes app caches over 10 MB (temp files on Windows), and the space
-Claude uses: chat logs older than 30 days and its caches. Nothing is ticked for you. Removing a chat means you cannot resume it. Memory, settings
-and skills are never listed. Storage on claude.ai itself is not touched.
+## Good to know
 
-Speed: planning 20,000 small files took about 1.5 seconds on an Apple silicon Mac. USB drives and
-big videos are slower, because the drive has to be read.
-
-## Limits
-
+- Space comes back only after you empty the Trash, with the drive still connected.
+- Moving a file that another app links to (such as video in an editing project) breaks the link. Folders
+  with a project file beside the media are not reorganised.
+- NTFS (Windows format) drives are read-only on a Mac.
 - Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.
-- Sorts by file type and name. It does not look inside your photos.
-- Subfolders are checked for copies if you ask, but never rearranged.
-- NTFS (Windows format) drives are read-only on a Mac: sort those on Windows.
-- Moving a file that another app links to (for example video in an editing project) breaks the link.
-  Check the plan before you say yes, and keep a backup of anything important.
+- Google Photos: download with [Google Takeout](https://takeout.google.com) first; your online library is not changed.
 
-Idea inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter).
-The code here is written separately.
+## Credits
+
+Idea inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter). The linked-web
+look takes its cue from graph views such as [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian).
+The code here is written separately. MIT licence.

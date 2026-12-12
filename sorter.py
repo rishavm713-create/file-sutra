@@ -173,8 +173,11 @@ def grouped(group, key):
             return None
     out = {}
     # several files at once: reading them is what takes the time
+    # USB sticks and hard disks get slower when asked for several files at once
+    fast = [e for e in group if VOLUMES not in e[1].parents]
+    slow = [e for e in group if VOLUMES in e[1].parents]
     with ThreadPoolExecutor(8) as pool:
-        for entry, k in zip(group, pool.map(read, group)):
+        for entry, k in zip(fast + slow, list(pool.map(read, fast)) + [read(e) for e in slow]):
             if k is not None:
                 out.setdefault(k, []).append(entry)
     return [g for g in out.values() if len(g) > 1]

@@ -16,7 +16,7 @@
   :focus-visible { outline: 3px solid #0071e355; outline-offset: 2px; }
   input { accent-color: #0071e3; }
   input[type=text] { flex: 1; font: inherit; padding: 9px 14px; border: 1px solid #d2d2d7; border-radius: 10px; }
-  canvas { display: block; width: 100%; height: 520px; margin: 20px 0; }
+  canvas { display: block; width: 100%; height: 540px; margin: 22px 0; border-radius: 22px; background: radial-gradient(ellipse at 50% 45%, #25252b, #111114 72%); box-shadow: 0 30px 60px -30px #00000066; }
   .empty canvas, .empty #results { display: none; }
   details { background: #fff; border: 1px solid #e8e8ed; border-radius: 14px; padding: 0 18px; margin-top: 10px; text-align: left; }
   summary { display: flex; justify-content: space-between; cursor: pointer; padding: 15px 0; font-weight: 600; }
@@ -103,41 +103,26 @@ function show() {
   build();
 }
 
-// ---- the stage: a round cloud of files that fly into folder cards ----
+// ---- the stage: a linked web. Files start in one cloud, then fly to their folder's node ----
 const cache = new Map();
-function tile(color, label, img) {
-  const key = color + label;
-  if (!img && cache.has(key)) return cache.get(key);
-  const c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = c.height = 48;
-  g.beginPath(); g.roundRect(0, 0, 48, 48, 9); g.clip();
-  if (img) {
-    const side = Math.min(img.width, img.height);
-    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
-  } else {
-    g.fillStyle = color; g.fillRect(0, 0, 48, 48);
-    g.fillStyle = "#fff"; g.font = "700 13px -apple-system, Segoe UI, sans-serif"; g.textAlign = "center";
-    g.fillText(label, 24, 29);
-    cache.set(key, c);
-  }
-  return c;
-}
+let mouse = null;
+canvas.onmousemove = e => mouse = [e.offsetX, e.offsetY];
+canvas.onmouseleave = () => mouse = null;
 
 function build() {
   const files = items.filter(f => f.action !== "empty");
-  const names = [...new Set(files.map(f => f.action === "trash" ? "Copies" : f.cat))];
-  hubs = names.map((name, i) => ({ name, color: name === "Copies" ? "#9a948c" : colors[i % colors.length], got: 0, total: 0 }));
+  const kind = f => f.action === "trash" ? "Copies" : f.cat;
+  const names = [...new Set(files.map(kind))];
+  hubs = names.map((name, i) => ({ name, color: colors[i % colors.length], n: 0, angle: i / names.length * Math.PI * 2 - Math.PI / 2 }));
   const shown = files.slice(0, 1200);
-  for (const f of files) hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)].total++;
   let thumbs = 0;
   dots = shown.map((f, i) => {
-    const hub = hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)];
-    const ext = f.name.includes(".") ? f.name.split(".").pop().slice(0, 4).toUpperCase() : "FILE";
-    const d = { hub, f, a: i * 2.39996, r: Math.sqrt((i + .5) / shown.length), pic: tile(hub.color, ext), go: null };
+    const hub = hubs[names.indexOf(kind(f))];
+    const d = { hub, f, k: hub.n++, a: i * 2.39996, r: Math.sqrt((i + .5) / shown.length), go: null, pic: null };
     if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
       // decode straight to a small size, so big photos do not fill the memory
-      fetch(`/thumb?i=${items.indexOf(f)}&t=__TOKEN__`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 96 }))
-        .then(img => d.pic = tile(hub.color, ext, img)).catch(() => {});
+      fetch(`/thumb?i=${items.indexOf(f)}&t=__TOKEN__`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 40 }))
+        .then(img => d.pic = img).catch(() => {});
     }
     return d;
   });
@@ -150,23 +135,13 @@ function fly(goes) {
   sorted = true;
 }
 
-function layout(w, h) {
-  const left = Math.ceil(hubs.length / 2), cw = Math.min(230, w * .27);
-  hubs.forEach((hub, i) => {
-    const side = i < left ? 0 : 1, col = side ? hubs.length - left : left;
-    const ch = Math.min(130, (h - 10) / col - 10);
-    const row = side ? i - left : i;
-    hub.box = [side ? w - cw - 2 : 2, (h - col * (ch + 10)) / 2 + row * (ch + 10), cw, ch];
-  });
-  return Math.max(60, Math.min((w - 2 * cw) / 2 - 20, h / 2 - 20));
+function line(x1, y1, x2, y2, color) {
+  ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 }
-
-const KINDS = ["JPG", "PDF", "MP4", "ZIP", "DOC", "MP3", "DMG", "PNG", "XLS", "PSD"];
-function idle(now, cx, cy, radius) {
-  for (let i = 0; i < 70; i++) {
-    const a = i * 2.39996 + now / 16000, r = Math.sqrt((i + .5) / 70) * radius * (1 + Math.sin(now / 900 + i) * .025);
-    ctx.drawImage(tile(colors[i % 10], KINDS[i % 10]), cx + Math.cos(a) * r - 15, cy + Math.sin(a) * r - 15, 30, 30);
-  }
+function node(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
 
 function draw(now) {
@@ -175,42 +150,46 @@ function draw(now) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   requestAnimationFrame(draw);
-  if (!hubs.length) return idle(now, w / 2, h / 2, Math.min(w, h) * .36);
-  const radius = layout(w, h), cx = w / 2, cy = h / 2, spin = now / 14000;
+  if (!hubs.length) return;
+  const cx = w / 2, cy = h / 2, cloud = Math.min(w, h) * .36;
   for (const hub of hubs) {
-    const [x, y, cw, ch] = hub.box;
-    ctx.fillStyle = hub.color + "33";
-    ctx.beginPath(); ctx.roundRect(x, y, cw * .42, 16, [9, 9, 0, 0]); ctx.fill();
-    ctx.shadowColor = "#00000022"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
-    ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#e8e8ed";
-    ctx.beginPath(); ctx.roundRect(x, y + 7, cw, ch - 7, 12); ctx.fill();
-    ctx.shadowColor = "transparent"; ctx.stroke();
-    ctx.fillStyle = hub.color; ctx.font = "600 13px -apple-system, Segoe UI, sans-serif";
-    ctx.textAlign = "left"; ctx.fillText(hub.name, x + 10, y + 24);
-    ctx.fillStyle = "#6f6a63"; ctx.textAlign = "right";
-    ctx.fillText(sorted ? `${hub.got} of ${hub.total}` : hub.total, x + cw - 10, y + 24);
-    hub.got = 0;
+    hub.x = cx + Math.cos(hub.angle) * w * .36 + Math.sin(now / 1700 + hub.angle * 3) * 4;
+    hub.y = cy + Math.sin(hub.angle) * h * .36 + Math.cos(now / 1900 + hub.angle * 2) * 4;
   }
-  if (sorted && dots.length && dots.every(d => d.go === null || now > d.go + 700)) {
-    ctx.textAlign = "center"; ctx.fillStyle = "#1d1d1f"; ctx.font = "600 28px -apple-system, Segoe UI, sans-serif";
-    if (dots.every(d => d.go !== null)) ctx.fillText("All sorted", cx, cy);
-    ctx.fillStyle = "#6e6e73"; ctx.font = "500 14px 'Avenir Next', 'Segoe UI', sans-serif";
-    if (dots.every(d => d.go !== null)) ctx.fillText("Undo puts everything back", cx, cy + 26);
-  }
-  const size = Math.max(9, Math.min(34, radius * 2.2 / Math.sqrt(dots.length || 1)));
+  // the folder under the pointer lights up, everything else steps back
+  const near = mouse && hubs.reduce((best, hub) => Math.hypot(hub.x - mouse[0], hub.y - mouse[1]) < Math.hypot(best.x - mouse[0], best.y - mouse[1]) ? hub : best);
+  const lit = near && Math.hypot(near.x - mouse[0], near.y - mouse[1]) < 60 ? near : null;
+  ctx.lineWidth = 1;
+  if (sorted) for (const hub of hubs) line(cx, cy, hub.x, hub.y, "#ffffff1c");
+  let hovered = null;
   for (const d of dots) {
-    const sx = cx + Math.cos(d.a + spin) * d.r * radius, sy = cy + Math.sin(d.a + spin) * d.r * radius;
-    const t = d.go === null ? 0 : Math.min(1, Math.max(0, (now - d.go) / 700));
-    const [bx, by, bw, bh] = d.hub.box, cols = Math.floor((bw - 14) / 17), rows = Math.floor((bh - 32) / 17);
-    if (t === 1) {
-      const n = d.hub.got++;
-      if (n < cols * rows) ctx.drawImage(d.pic, bx + 9 + (n % cols) * 17, by + 31 + Math.floor(n / cols) * 17, 15, 15);
-      continue;
+    const a = d.a + now / 26000;
+    let x = cx + Math.cos(a) * d.r * cloud * 1.35, y = cy + Math.sin(a) * d.r * cloud;
+    const t = d.go === null ? 0 : Math.min(1, Math.max(0, (now - d.go) / 800)), e = 1 - (1 - t) ** 3;
+    if (t > 0) {
+      const spread = Math.min(9, 42 / Math.sqrt(d.hub.n + 1)), far = 13 + spread * Math.sqrt(d.k), turn = d.k * 2.39996 + now / 9000;
+      x += (d.hub.x + Math.cos(turn) * far - x) * e;
+      y += (d.hub.y + Math.sin(turn) * far - y) * e - Math.sin(Math.PI * e) * 36;
     }
-    const e = 1 - (1 - t) ** 3, tx = bx + bw / 2, ty = by + bh / 2;
-    const x = sx + (tx - sx) * e, y = sy + (ty - sy) * e - Math.sin(Math.PI * e) * 40, s = size + (15 - size) * e;
-    ctx.drawImage(d.pic, x - s / 2, y - s / 2, s, s);
+    ctx.globalAlpha = lit && d.hub !== lit ? .15 : 1;
+    line(t > .5 ? d.hub.x : cx, t > .5 ? d.hub.y : cy, x, y, t > .5 ? d.hub.color + "55" : "#ffffff0d");
+    if (d.pic) {
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(d.pic, x - 5.5, y - 5.5, 11, 11); ctx.restore();
+    } else node(x, y, 2.8, d.hub.color);
+    if (mouse && Math.hypot(x - mouse[0], y - mouse[1]) < 6) hovered = [d.f.name, x, y];
   }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center";
+  ctx.font = "500 12px -apple-system, Segoe UI, sans-serif";
+  for (const hub of hubs) {
+    ctx.shadowColor = hub.color; ctx.shadowBlur = hub === lit ? 26 : 14;
+    node(hub.x, hub.y, hub === lit ? 9 : 7, hub.color);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#f5f5f7"; ctx.fillText(`${hub.name}  ${hub.n}`, hub.x, hub.y + (hub.y > cy ? 24 : -16));
+  }
+  ctx.shadowColor = "#fff"; ctx.shadowBlur = 18; node(cx, cy, 6, "#fff"); ctx.shadowBlur = 0;
+  if (hovered) { ctx.fillStyle = "#fff"; ctx.fillText(hovered[0], hovered[1], hovered[2] - 12); }
 }
 
 const run = fn => () => fn().catch(e => $("status").textContent = e.message);
