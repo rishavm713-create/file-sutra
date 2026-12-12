@@ -390,7 +390,7 @@ post("/newer").then(({ version }) => {
   $("update").disabled = false;
 }).catch(() => {});
 $("update").onclick = run(async () => {
-  $("update").disabled = true;
+  $("update").disabled = $("organise").disabled = $("sort").disabled = true;
   $("status").textContent = "Updating… File Sutra will reopen by itself.";
   await post("/update");
 });

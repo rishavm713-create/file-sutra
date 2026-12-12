@@ -798,7 +798,7 @@ fn paper_group(name: &str) -> Option<&'static str> {
         Some("IDs and Certificates")
     } else if has(&["resume", "cv", "biodata"]) || low.contains("curriculum vitae") {
         Some("Resumes")
-    } else if has(&["invoice", "receipt", "bill"]) {
+    } else if has(&["invoice", "receipt"]) || (has(&["bill"]) && has(&["electricity", "water", "gas", "phone", "mobile", "internet", "broadband", "rent", "jan", "feb", "mar", "march", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])) {
         Some("Invoices")
     } else if ext == ".epub" || has(&["book", "ebook", "edition", "libgen", "oceanofpdf"]) || low.contains("z-lib") || low.contains("anna's archive") {
         Some("Books")
@@ -938,6 +938,9 @@ pub fn refresh_index() -> usize {
     let file = index_file();
     if let (Some(dir), Ok(body)) = (file.parent(), serde_json::to_vec(&fresh)) {
         let _ = fs::create_dir_all(dir).and_then(|_| fs::write(&file, body));
+        // the list names every file: nobody else using this computer may read it
+        #[cfg(unix)]
+        let _ = fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600));
     }
     let count = fresh.len();
     *INDEX.write().unwrap() = fresh;
@@ -985,7 +988,7 @@ pub fn search(query: &str, kind: &str, deep: bool) -> Vec<Hit> {
     let mut inside = vec![];
     if deep && cfg!(target_os = "macos") {
         for place in places_to_search() {
-            if let Ok(out) = std::process::Command::new("mdfind").arg("-onlyin").arg(place).arg(query).output() {
+            if let Ok(out) = std::process::Command::new("mdfind").arg("-onlyin").arg(place).arg(query.trim_start_matches('-')).output() {
                 inside.extend(String::from_utf8_lossy(&out.stdout).lines().take(500).map(PathBuf::from));
             }
         }
@@ -1649,6 +1652,7 @@ mod smart_tests {
         assert_eq!(paper_group("Clean Code 2nd Edition.pdf"), Some("Books"));
         assert_eq!(paper_group("electricity bill march.pdf"), Some("Invoices"));
         assert_eq!(paper_group("license.txt"), None);
+        assert_eq!(paper_group("Bill Gates biography.pdf"), None);
         assert_eq!(paper_group("notes.pdf"), None);
     }
 }
