@@ -1,93 +1,125 @@
-<p align="center"><img src="docs/cover.png" alt="File Sutra: one scan, a clean computer" width="100%"></p>
-
 <p align="center">
-  <a href="https://github.com/rishavm713-create/file-sutra/actions"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
-  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-111114" alt="macOS and Windows">
-  <img src="https://img.shields.io/badge/no%20cloud%2C%20no%20account-0071e3" alt="No cloud, no account">
-  <img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence">
+  <img src="docs/cover.png" alt="File Sutra — organise files and understand storage" width="100%">
 </p>
 
-<p align="center"><b>Open it. It scans and organises by itself. One button frees up space.</b></p>
+<p align="center">
+  <a href="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
+  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-supported-111114" alt="macOS and Windows">
+  <img src="https://img.shields.io/badge/local--first-no%20account-0071e3" alt="Local first, no account">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence"></a>
+</p>
 
-<p align="center"><img src="docs/demo.gif" alt="Files flying into their folders" width="800"></p>
+<h1 align="center">File Sutra</h1>
+<p align="center"><strong>A local-first file organizer and storage assistant.</strong><br>
+Scan your files, find clutter, and bring order to your drives.</p>
 
-## Install
+<p align="center">
+  <img src="docs/demo.gif" alt="File Sutra organising files into folders" width="800">
+</p>
 
-**Mac** (Terminal)
+<p align="center">
+  <a href="#installation"><strong>Install</strong></a> ·
+  <a href="#what-it-does">Features</a> ·
+  <a href="#safety-and-limitations">Safety</a> ·
+  <a href="https://github.com/rishavm713-create/file-sutra/issues">Report a bug</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+## Why File Sutra?
+
+Files accumulate across Downloads, Desktop, external drives and developer workflows. File Sutra is an open-source utility designed to help you inspect storage, organise common files and identify cleanup opportunities without sending your files to a File Sutra cloud service.
+
+- **Organise:** group loose files by type.
+- **Find clutter:** review large files, duplicates and selected cleanup candidates.
+- **Understand storage:** scan local folders and connected drives.
+- **Work locally:** no File Sutra account or hosted service is required.
+- **Use with coding agents:** expose a read-only JSON report that an AI coding agent can inspect when you choose to share it.
+
+## Installation
+
+### macOS
+
+Requires Python 3.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash
 ```
 
-**Windows** (PowerShell)
+### Windows
+
+Requires Python 3.
 
 ```powershell
 irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex
 ```
 
-You need [Python 3](https://www.python.org/downloads/). Nothing else is installed.
-
-## Use it with a coding agent
-
-Works with **Claude Code, OpenAI Codex, ChatGPT agents that can run commands, Cursor and Gemini CLI**.
-Paste this into your agent:
-
-```text
-Clone https://github.com/rishavm713-create/file-sutra, read AGENTS.md, run `python3 sorter.py --report`,
-and tell me what is safe to delete. Do not move or delete anything.
-```
-
-The report holds your file names, which your agent sends to its AI provider. The app itself uploads nothing.
+For manual installation, download the repository and run `python sorter.py`.
 
 ## What it does
 
-| | |
+| Capability | What to expect |
 |---|---|
-| **One scan** | Your whole storage and any connected pendrive, SSD or hard disk. |
-| **Safe to delete** | App caches, unfinished downloads, old installers and exact copies, each with a reason. |
-| **Review** | Large files and old chats, never ticked for you. |
-| **Organise** | Loose files in Downloads and Desktop move into folders by type. |
-| **Better names** | Cleans messy names and dates camera photos and screenshots. Only the ones you tick, with Undo. |
-| **Claude storage** | Old chat logs and caches. Memory, settings and skills are never listed. |
+| File organisation | Sorts supported loose files into category folders. |
+| Duplicate detection | Checks candidate duplicates using file size and SHA-256. |
+| Storage review | Surfaces large files and selected cleanup candidates. |
+| External storage | Can scan supported connected drives. |
+| Project protection | Recognises common project markers and bundled folders to avoid splitting them. |
+| Recovery | Maintains operation history and supports undo for supported actions. |
+| Agent workflow | `python3 sorter.py --report` prints a read-only JSON report. |
 
-## You stay in control
+## Use with Claude Code, Codex or another coding agent
 
-- Opening it organises Downloads and Desktop into folders by itself. **Undo** puts them back.
-- Nothing goes to the Trash until you press **Free up** and confirm.
-- Only clearly safe items start ticked. Read the list and untick anything.
-- Nothing is deleted for good. Items go to the Trash (on Windows and Google Drive, a `File Sutra Trash` folder).
-- **Undo** puts the last step back, until you empty the Trash.
-- System files, apps, projects, photo libraries, passwords and certificates are left alone.
-- Plain Python. No AI, no upload, no account.
+Run the report yourself:
 
-## Speed
+```bash
+python3 sorter.py --report
+```
 
-On an Apple silicon Mac, a scan of about 70,000 files took 38 seconds. An external SSD with 11,000 files
-adds about a minute. Slow USB sticks and hard disks take longer.
+You can then choose whether to share the report with an AI coding agent. The report can contain file names and paths, so review it before sharing. File Sutra itself does not upload the report to an AI provider.
 
-## Good to know
+Suggested agent prompt:
 
-- Space comes back only after you empty the Trash, with the drive still connected.
-- Moving a file that another app links to (such as video in an editing project) breaks the link. Folders
-  with a project file beside the media are not reorganised.
-- NTFS (Windows format) drives are read-only on a Mac.
-- Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.
-- Google Photos: download with [Google Takeout](https://takeout.google.com) first; your online library is not changed.
+```text
+Review this File Sutra report. Explain what is taking up space and identify
+safe, reversible cleanup opportunities. Do not move, rename or delete anything.
+Wait for my explicit approval before proposing any operation.
+```
 
-## FAQ
+## Safety and limitations
 
-**Is File Sutra a free Mac cleaner?** Yes. It is a free, open-source disk cleaner and file organizer for macOS and Windows.
+File operations can have consequences. Read these notes before running the interactive application.
 
-**How do I organise my Downloads folder automatically?** Open File Sutra. It sorts loose files into folders by type, inside Downloads.
+- **Current startup behaviour:** launching the interactive application automatically organises supported loose files in Downloads and Desktop. Use `python3 sorter.py --report` for a read-only scan instead.
+- Review the proposed behaviour and keep the operation history available. Undo is supported for recorded operations, but it is not a substitute for a backup.
+- Moving files referenced by another application can break links. Keep media and assets together with their project files.
+- System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.
+- Cloud-synced folders may sync file changes to other devices.
+- Windows file logic is covered by CI; the Windows interface has not had the same level of hands-on validation as macOS.
+- File Sutra is not a backup product. Keep independent backups of important data.
 
-**Does it find duplicate files?** Yes, byte-for-byte copies only (same size, then SHA-256).
+We want the default experience to become read-only scanning with explicit per-file approval for every operation. Track and discuss that work in the repository issues before relying on the interactive workflow for unattended use.
 
-**Can it clean a pendrive or external SSD?** Yes. Connected drives are scanned too.
+## Development
 
-**Can it undo?** Yes, until you empty the Trash.
+Run the test suite:
+
+```bash
+python3 test_sorter.py
+```
+
+The GitHub Actions workflow runs the file-logic tests on macOS and Windows.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
+
+## Community
+
+- [Bug reports](https://github.com/rishavm713-create/file-sutra/issues/new?template=bug_report.md)
+- [Feature requests](https://github.com/rishavm713-create/file-sutra/issues/new?template=feature_request.md)
+- [Discussions](https://github.com/rishavm713-create/file-sutra/discussions)
+- [Releases](https://github.com/rishavm713-create/file-sutra/releases)
+
+If File Sutra is useful, consider starring the repository. Stars help other people discover the project, and thoughtful bug reports, documentation improvements and code contributions help make it better.
 
 ## Credits
 
-Idea inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter). The linked-web
-look takes its cue from graph views such as [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian).
-The code here is written separately. MIT licence.
+The idea was inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter). The connected visual direction takes inspiration from graph-based knowledge interfaces such as [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian). File Sutra's code is written separately and is MIT-licensed.
