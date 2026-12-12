@@ -56,7 +56,7 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 
 | | |
 |---|---|
-| 🗂 **Organises** | Loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives go into folders by type, in the same place. |
+| 🗂 **Organises** | Loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives go into folders by type, in the same place. No folder is made for just one or two files. |
 | ✏️ **Renames** | Cleans messy names and dates screenshots and camera photos. |
 | 🔍 **Finds real duplicates** | Same size, then SHA-256. A similar name is never enough, and one copy is always kept. |
 | 🧹 **Frees space** | Lists caches, old installers, unfinished downloads and copies, each with a reason. |

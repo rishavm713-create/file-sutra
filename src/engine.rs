@@ -808,6 +808,19 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
             Some(_) => {}
         }
     }
+    // no folder for a file or two, and no "Other" folder: they stay where they are
+    if only.is_none() {
+        let mut count: HashMap<(String, String), usize> = HashMap::new();
+        for i in result.items.iter().filter(|i| i.action == "move") {
+            *count.entry((i.to.clone(), i.cat.clone())).or_default() += 1;
+        }
+        for i in result.items.iter_mut().filter(|i| i.action == "move") {
+            let few = count[&(i.to.clone(), i.cat.clone())] < 3 && !Path::new(&i.to).exists();
+            if few || i.cat == "Other" {
+                i.action = "stay".into();
+            }
+        }
+    }
     // only Downloads and Desktop get anything ticked for removal without being asked
     let places: Vec<String> = tidy.iter().filter(|t| only.is_some() || matches!(name_of(t).as_str(), "Downloads" | "Desktop")).map(|t| text(t) + MAIN_SEPARATOR_STR).collect();
     tick_safe(&mut result.items, &places);
