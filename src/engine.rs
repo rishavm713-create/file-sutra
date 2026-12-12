@@ -1099,7 +1099,7 @@ pub fn update() -> Result<()> {
     } else {
         // [S] keeps pkill from matching this very command
         let mut c = std::process::Command::new("sh");
-        c.arg("-c").arg(format!("f=$(mktemp) && curl -fsSL {raw}/install.sh -o \"$f\" && {{ sleep 1; pkill -f 'Contents/MacO[S]/(File Sutra|filesutra)'; bash \"$f\"; }}"));
+        c.arg("-c").arg(format!("f=$(mktemp) && curl -fsSL {raw}/install.sh -o \"$f\" && {{ sleep 1; pkill -a -f 'Contents/MacO[S]/(File Sutra|filesutra)'; bash \"$f\"; }}"));
         c
     };
     command.spawn()?;

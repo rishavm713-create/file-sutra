@@ -36,4 +36,7 @@ codesign --force --deep --sign - "$base/File Sutra.app"
 touch "$base/File Sutra.app"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$base/File Sutra.app" || true
 echo "Installed. Find File Sutra in Launchpad or your Applications folder. You can close this window."
+# close a copy that is still running, or "open" would only bring the old one forward.
+# -a: during an in-app update the running app is this script's parent, which pkill skips otherwise
+pkill -a -f 'Contents/MacO[S]/(File Sutra|filesutra)' && sleep 1 || true
 open "$base/File Sutra.app"
