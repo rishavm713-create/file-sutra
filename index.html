@@ -47,6 +47,7 @@
   <h1 id="title">File Sutra</h1>
   <p id="status" role="status">One scan of your storage. System files are never touched.</p>
   <button id="scan" hidden>Scan</button>
+  <button id="organise" hidden>Organise now</button>
   <button id="sort" hidden>Clean up</button>
   <button id="undo" class="link" hidden>Undo last clean-up</button>
   <form id="find"><input id="q" type="search" placeholder="Find a book, film or document…" aria-label="Find a file"><div id="kinds" hidden><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="Videos" aria-pressed="false">Videos</button><button type="button" data-k="Documents" aria-pressed="false">Documents</button><button type="button" data-k="Photos" aria-pressed="false">Photos</button><button type="button" data-k="Audio" aria-pressed="false">Audio</button></div><div class="list" id="hits"></div></form>
@@ -211,7 +212,7 @@ function draw(now) {
     ctx.textAlign = "center"; ctx.fillStyle = "#f5f5f7"; ctx.font = "600 28px -apple-system, Segoe UI, sans-serif";
     if (dots.every(d => d.go !== null)) ctx.fillText("All sorted", cx, cy);
     ctx.fillStyle = "#a1a1a6"; ctx.font = "500 14px 'Avenir Next', 'Segoe UI', sans-serif";
-    if (dots.every(d => d.go !== null)) ctx.fillText("Undo puts everything back", cx, cy + 26);
+    if (dots.every(d => d.go !== null)) ctx.fillText("Undo puts moved files back", cx, cy + 26);
   }
   ctx.lineWidth = 1; ctx.strokeStyle = "#ffffff14";
   for (const hub of hubs) { const [x, y, cw, ch] = hub.box; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x < cx ? x + cw : x, y + ch / 2); ctx.stroke(); }
@@ -239,7 +240,8 @@ function offer() {
   const size = freeable();
   $("sort").hidden = !ticked().length;
   $("sort").disabled = false;
-  $("sort").textContent = `Free up ${mb(size)}`;
+  // "0.0 MB" says nothing: empty files and folders are counted instead
+  $("sort").textContent = size < 100000 ? `Remove ${ticked().length} empty items` : `Free up ${mb(size)}`;
 }
 
 // results while you type; Enter also looks inside documents (Mac)
@@ -275,6 +277,7 @@ $("kinds").onclick = e => {
 
 $("scan").onclick = run(async () => {
   $("scan").hidden = true;
+  $("organise").disabled = true;
   $("status").textContent = "Organising your files…";
   try {
     // those two folders first: seconds, not minutes
@@ -301,18 +304,23 @@ $("scan").onclick = run(async () => {
     r = await post("/auto");
     items = r.items;
     show();
+    fly(() => true); // every file goes to its folder card: the middle ends empty
     const failed = done.failed.length + named.failed.length;
     $("status").textContent = `${r.scanned.toLocaleString()} files checked` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "")
       + (failed ? ` · ${failed} could not be changed` : "");
     offer();
     await listPast();
     await listNames();
+    $("organise").hidden = $("organise").disabled = false;
   } catch (e) {
     $("scan").hidden = false;
     $("scan").textContent = "Try again";
     throw e;
   }
 });
+
+// the same run as on opening: sorts whatever has arrived since
+$("organise").onclick = () => $("scan").onclick();
 
 $("sort").onclick = run(async () => {
   const trash = ticked();

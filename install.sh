@@ -25,7 +25,7 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.sutraintelligence.filesutra</string>
 <key>CFBundleExecutable</key><string>File Sutra</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.6.0</string>
+<key>CFBundleShortVersionString</key><string>1.6.1</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>CFBundleIconFile</key><string>icon</string>
