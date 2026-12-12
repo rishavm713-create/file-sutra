@@ -1,0 +1,27 @@
+name: security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secrets (gitleaks, whole history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --no-banner
+      - name: Known holes in dependencies (RustSec)
+        if: always()
+        run: cargo install cargo-audit --locked && cargo audit
+      - name: Code patterns (semgrep)
+        if: always()
+        run: pipx run semgrep scan --metrics=off --error --config p/rust --config p/javascript --config p/secrets --config p/github-actions
+      - name: Install scripts (shellcheck)
+        if: always()
+        run: shellcheck -S warning install.sh mac/build.sh
