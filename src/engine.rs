@@ -565,7 +565,7 @@ pub fn plan(roots: &[PathBuf], deep: bool) -> Result<Vec<Item>> {
             it.note = "Unfinished download".into();
         } else if f.size == 0 {
             it.note = "Empty file".into();
-        } else if f.path.parent() == Some(f.root.as_path()) {
+        } else if f.path.parent() == Some(f.root.as_path()) && !stays(&f.root, cat) {
             it.action = "move".into();
             it.to = text(&f.root.join(cat));
         }
@@ -735,7 +735,32 @@ pub fn whole_storage(min_copy: u64, top: usize) -> Scan {
 
 fn tidy_folders() -> Vec<PathBuf> {
     let home = resolve(&home());
-    ["Downloads", "Desktop"].iter().map(|n| home.join(n)).filter(|p| p.is_dir()).collect()
+    let mine = ["Downloads", "Desktop", "Documents", "Pictures", "Movies", "Videos", "Music"];
+    let mut found: Vec<PathBuf> = mine.iter().map(|n| home.join(n)).filter(|p| p.is_dir()).collect();
+    // other drives too, but never a backup or a bootable stick
+    found.extend(drives().into_iter().filter(|d| !is_backup_drive(d) && !is_boot_drive(d)));
+    found
+}
+
+fn is_boot_drive(path: &Path) -> bool {
+    ["autorun.inf", "bootmgr", "Boot", "EFI", "sources"].iter().any(|n| path.join(n).exists())
+}
+
+/// Outside Downloads and Desktop only known kinds of file move: not system files at the top of a
+/// drive, and not a document that is already in Documents.
+fn stays(root: &Path, cat: &str) -> bool {
+    let name = name_of(root);
+    if name == "Downloads" || name == "Desktop" {
+        return false;
+    }
+    let own = match name.as_str() {
+        "Documents" => "Documents",
+        "Pictures" => "Photos",
+        "Movies" | "Videos" => "Videos",
+        "Music" => "Audio",
+        _ => "",
+    };
+    cat == "Other" || cat == own
 }
 
 /// One scan for everything: what can be cleaned, and how Downloads and Desktop would be tidied.
@@ -781,7 +806,8 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
             Some(_) => {}
         }
     }
-    let places: Vec<String> = tidy.iter().map(|t| text(t) + MAIN_SEPARATOR_STR).collect();
+    // only Downloads and Desktop get anything ticked for removal without being asked
+    let places: Vec<String> = tidy.iter().filter(|t| only.is_some() || matches!(name_of(t).as_str(), "Downloads" | "Desktop")).map(|t| text(t) + MAIN_SEPARATOR_STR).collect();
     tick_safe(&mut result.items, &places);
     result.scanned = result.scanned.max(result.items.len());
     Ok(result)

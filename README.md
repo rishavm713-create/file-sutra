@@ -89,7 +89,7 @@ Wait for my explicit approval before proposing any operation.
 
 File operations can have consequences. Read these notes before running the interactive application.
 
-- **Organises by itself:** opening the app sorts loose files in Downloads and Desktop into type folders inside them and tidies messy file names. Undo puts them back.
+- **Organises by itself:** opening the app sorts loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives into type folders in the same place and tidies messy file names. Undo puts them back.
 - Nothing goes to the Trash without your confirmation. Undo is not a substitute for a backup.
 - Moving files referenced by another application can break links. Keep media and assets together with their project files.
 - System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.

@@ -40,7 +40,7 @@
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
     <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Messy names are fixed by themselves. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
-  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
+  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in your folders and drives go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
   </div>
 </main>
 <script>
@@ -229,7 +229,7 @@ function offer() {
 
 $("scan").onclick = run(async () => {
   $("scan").hidden = true;
-  $("status").textContent = "Organising your Downloads and Desktop…";
+  $("status").textContent = "Organising your files…";
   try {
     // those two folders first: seconds, not minutes
     let r = await post("/auto", { quick: true });
