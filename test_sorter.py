@@ -181,3 +181,4 @@ scan_ui = ui.split('$("scan").onclick = run(async () => {', 1)[1].split('});\n\n
 assert 'post("/sort"' not in scan_ui, "the first-run scan must not execute file operations"
 assert 'const box = check(f, false);' in ui, "file operations must start with no files selected"
 assert '$("organize").onclick' in ui, "organising must have a separate explicit action"
+assert 'moves.map(f => row(f.path, "→ " + f.to, check(f, false)))' in ui, "moves must be unselected and show full source and destination paths"
