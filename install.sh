@@ -12,10 +12,9 @@ arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x86_64)
 curl -fsSL "https://github.com/rishavm713-create/file-sutra/releases/latest/download/filesutra-macos-$arch" -o "$app/MacOS/filesutra.new"
 chmod +x "$app/MacOS/filesutra.new"
 mv "$app/MacOS/filesutra.new" "$app/MacOS/filesutra"
-cat > "$app/MacOS/File Sutra" <<'RUN'
-#!/bin/bash
-nohup "$(dirname "$0")/filesutra" --app >/dev/null 2>&1 &
-RUN
+# its own window, so the Dock shows File Sutra and not a browser
+curl -fsSL "https://github.com/rishavm713-create/file-sutra/releases/latest/download/filesutra-window-macos" -o "$app/MacOS/window.new"
+mv "$app/MacOS/window.new" "$app/MacOS/File Sutra"
 chmod +x "$app/MacOS/File Sutra"
 mkdir -p "$app/Resources"
 curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/docs/icon.icns -o "$app/Resources/icon.icns"
@@ -26,7 +25,9 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.sutraintelligence.filesutra</string>
 <key>CFBundleExecutable</key><string>File Sutra</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3.1</string>
+<key>CFBundleShortVersionString</key><string>1.4.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>CFBundleIconFile</key><string>icon</string>
 </dict></plist>
 PLIST
