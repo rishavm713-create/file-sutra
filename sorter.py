@@ -8,6 +8,7 @@ Usage: python3 sorter.py [--demo] [--no-open] | --report [folder]  (report: JSON
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -392,14 +393,75 @@ def journal_lines(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def move(src, dst_dir, journal):
+def move(src, dst_dir, journal, name=""):
     dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = free_name(dst_dir / src.name)
+    dst = free_name(dst_dir / (name or src.name))
     shutil.move(str(src), str(dst))
     # appended after every file, so Undo still works if a later move fails
     with journal.open("a", encoding="utf-8") as f:
         f.write(json.dumps([str(src), str(dst)]) + "\n")
     return dst
+
+
+RENAMABLE = {"Photos", "Screenshots", "Videos", "Audio", "PDFs", "Documents", "Sheets", "Slides", "Invoices"}
+CAMERA = re.compile(r"^(IMG|VID|DSC|DSCN|MVI|PXL)[-_ ]?[\d_]*?(\d{3,})$", re.I)
+SCREEN = re.compile(r"^(screenshot|screen shot|whatsapp image|whatsapp video)\b", re.I)
+
+
+def better_name(path):
+    """A cleaner name worked out from the old one and the file's date, or "" to leave it alone."""
+    if category(path) not in RENAMABLE:
+        return ""
+    stem = path.stem
+    when = time.localtime(path.stat().st_mtime)
+    camera = CAMERA.match(stem)
+    if camera:
+        kind = "Video" if category(path) == "Videos" else "Photo"
+        stem = f"{time.strftime('%Y-%m-%d', when)} {kind} {camera.group(2)}"
+    elif SCREEN.match(stem):
+        kind = "Screenshot" if stem.lower().startswith("screen") else "WhatsApp"
+        stem = f"{time.strftime('%Y-%m-%d', when)} {kind} {time.strftime('%H.%M', when)}"
+    else:
+        stem = re.sub(r"(\s*\(\d+\)|\s+copy(\s*\d+)?)+$", "", stem, flags=re.I)
+        stem = re.sub(r"[\s_]+|%20", " ", stem).strip(" -.")
+    new = stem + path.suffix.lower()
+    return new if stem and new != path.name else ""
+
+
+def names(only=None):
+    """Rename suggestions for Downloads and Desktop and the type folders inside them."""
+    home = Path.home().resolve()
+    roots = [only] if only else [home / n for n in ("Downloads", "Desktop") if (home / n).is_dir()]
+    keep = [Path(k) for k in protected()]
+    out = []
+    for root in roots:
+        for folder in [root] + [root / n for n in OURS if (root / n).is_dir()]:
+            entries = list(folder.iterdir())
+            # renaming media that a project file links to would break the project
+            if any(p.suffix.lower() in PROJECT_EXTS for p in entries) or is_protected(folder, keep):
+                continue
+            for p in sorted(entries):
+                if p.is_file() and not p.is_symlink() and not p.name.startswith(".") and not is_protected(p, keep):
+                    new = better_name(p)
+                    if new:
+                        out.append({"path": str(p), "name": p.name, "new": new})
+    return out
+
+
+def rename(suggestions, chosen):
+    """Rename the ticked files, in the history like any other step, so Undo works."""
+    HISTORY.mkdir(exist_ok=True)
+    journal = HISTORY / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}.jsonl"
+    done, failed, chosen = 0, [], set(chosen)
+    for item in suggestions:
+        if item["path"] in chosen:
+            src = Path(item["path"])
+            try:
+                move(src, src.parent, journal, item["new"])
+                done += 1
+            except OSError as e:
+                failed.append(f"{src.name}: {e.strerror or e}")
+    return {"renamed": done, "failed": failed}
 
 
 def apply(items, trash=(), trash_dir=None, skip=()):
@@ -521,6 +583,7 @@ def empty_folders(root, deep, keep):
 class Handler(BaseHTTPRequestHandler):
     token = secrets.token_urlsafe(16)
     items = []  # the last plan shown; only these files can be moved or previewed
+    suggested = []
     start = []
 
     def reply(self, code, body, kind="application/json"):
@@ -578,6 +641,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, result)
             if self.path == "/undo":
                 return self.reply(200, undo(data.get("id", "")))
+            if self.path == "/names":
+                Handler.suggested = names(check_folder(self.start[0]) if self.start else None)
+                return self.reply(200, {"names": Handler.suggested})
+            if self.path == "/rename":
+                result, Handler.suggested = rename(Handler.suggested, data.get("paths", [])), []
+                return self.reply(200, result)
             if self.path == "/history":
                 return self.reply(200, {"history": history()})
             if self.path == "/protected":

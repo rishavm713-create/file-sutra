@@ -39,7 +39,8 @@
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
-    <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
+    <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Tick the ones you want. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
+  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
   </div>
 </main>
 <script>
@@ -248,6 +249,7 @@ $("scan").onclick = run(async () => {
       + (done.failed.length ? ` · ${done.failed.length} could not be moved` : "");
     offer();
     await listPast();
+    await listNames();
   } catch (e) {
     $("scan").hidden = false;
     $("scan").textContent = "Try again";
@@ -266,6 +268,26 @@ $("sort").onclick = run(async () => {
   await listPast();
 });
 
+async function listNames() {
+  const { names } = await post("/names");
+  $("nnames").textContent = `${names.length} suggestions`;
+  $("rename").disabled = !names.length;
+  fill("names", names.map(f => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = f.path;
+    return row(f.name, "→ " + f.new, box);
+  }), "Names look fine.");
+}
+$("allnames").onclick = () => document.querySelectorAll("#names input").forEach(b => b.checked = true);
+$("rename").onclick = run(async () => {
+  const paths = [...document.querySelectorAll("#names input:checked")].map(b => b.value);
+  if (!paths.length) return;
+  const r = await post("/rename", { paths });
+  $("status").textContent = `Renamed ${r.renamed} files.` + (r.failed.length ? ` ${r.failed.length} could not be renamed.` : "");
+  await listNames();
+  await listPast();
+});
 async function listPast() {
   $("undo").hidden = !(await post("/history")).history.length;
 }

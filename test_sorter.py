@@ -108,6 +108,17 @@ before_report = sorted(p.name for p in box.iterdir())
 told = sorter.report(str(box))
 assert told["would_organise"] and told["safe_to_delete"] and sorted(p.name for p in box.iterdir()) == before_report
 
+# better names: suggested only where it helps, renamed only when ticked, and undoable
+tidy = Path(tempfile.mkdtemp()).resolve()
+for n in ("IMG_20240101_1234.JPG", "my_report (1).pdf", "fine name.pdf", "snake_case.py"):
+    (tidy / n).write_text(n)
+hints = {h["name"]: h for h in sorter.names(tidy)}
+assert hints["my_report (1).pdf"]["new"] == "my report.pdf" and hints["IMG_20240101_1234.JPG"]["new"].endswith("Photo 1234.jpg")
+assert set(hints) == {"IMG_20240101_1234.JPG", "my_report (1).pdf"}
+assert sorter.rename(list(hints.values()), [hints["my_report (1).pdf"]["path"]])["renamed"] == 1
+assert (tidy / "my report.pdf").exists() and (tidy / "IMG_20240101_1234.JPG").exists()
+assert sorter.undo()["restored"] == 1 and (tidy / "my_report (1).pdf").exists()
+
 # Claude storage: only old chats and caches are offered, and removal can be undone
 import os, time
 fake = Path(tempfile.mkdtemp()).resolve()

@@ -47,6 +47,7 @@ The report holds your file names, which your agent sends to its AI provider. The
 | **Safe to delete** | App caches, unfinished downloads, old installers and exact copies, each with a reason. |
 | **Review** | Large files and old chats, never ticked for you. |
 | **Organise** | Loose files in Downloads and Desktop move into folders by type. |
+| **Better names** | Cleans messy names and dates camera photos and screenshots. Only the ones you tick, with Undo. |
 | **Claude storage** | Old chat logs and caches. Memory, settings and skills are never listed. |
 
 ## You stay in control
