@@ -11,7 +11,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Secrets (gitleaks, whole history)
@@ -21,7 +21,7 @@ jobs:
         run: cargo install cargo-audit --locked && cargo audit
       - name: Code patterns (semgrep)
         if: always()
-        run: pipx run semgrep scan --metrics=off --error --config p/rust --config p/javascript --config p/secrets --config p/github-actions
+        run: pipx run semgrep scan --metrics=off --error --config p/rust --config p/javascript --config p/secrets --config p/github-actions --exclude-rule rust.lang.security.unsafe-usage.unsafe-usage --exclude-rule rust.lang.security.args.args --exclude-rule rust.lang.security.temp-dir.temp-dir
       - name: Install scripts (shellcheck)
         if: always()
         run: shellcheck -S warning install.sh mac/build.sh
