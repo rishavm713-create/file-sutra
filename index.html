@@ -3,73 +3,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidyfly</title>
 <style>
-  :root { --paper: #f4efe6; --card: #fffdf9; --ink: #221d16; --soft: #756b5e; --line: #e4dacb; --accent: #cf4a17;
-    --display: "Iowan Old Style", "Palatino Linotype", Palatino, serif; --body: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 var(--body); color: var(--ink); background: var(--paper) radial-gradient(#d9ceba 1px, transparent 1px) 0 0 / 22px 22px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 56px; }
-  .brand { display: flex; align-items: center; gap: 10px; font: 700 17px var(--display); }
-  .brand span { margin-left: auto; font: 500 13px var(--body); color: var(--soft); }
-  h1 { font: 700 clamp(30px, 5vw, 50px)/1.1 var(--display); letter-spacing: -.02em; margin: 18px 0 16px; overflow-wrap: anywhere; }
-  h1 em { color: var(--accent); }
-  .sheet, details { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px #3a2a1010, 0 12px 30px -18px #3a2a1040; }
-  .sheet { padding: 16px; margin-bottom: 16px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-  .row:last-child { margin-bottom: 0; }
-  #places label { display: flex; align-items: center; gap: 7px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
-  #places label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--card); }
-  input { accent-color: var(--accent); }
-  input[type=text] { flex: 1; min-width: 220px; }
-  input[type=text], button { font: 500 14px var(--body); padding: 9px 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: inherit; }
-  button { cursor: pointer; transition: transform .15s, border-color .15s; }
-  button:hover:enabled { border-color: var(--ink); transform: translateY(-1px); }
-  button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; padding-inline: 26px; }
-  button:disabled { opacity: .4; cursor: default; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #status, .muted { color: var(--soft); }
-  #status { min-height: 23px; }
-  #warn { color: #96380d; font-size: 13px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .stats div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; color: var(--soft); font-size: 13px; }
-  .stats b { display: block; font: 700 28px/1.2 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
-  canvas { display: block; width: 100%; height: 620px; margin: 14px 0; }
-  details { padding: 0 16px; margin-bottom: 10px; }
-  summary { cursor: pointer; padding: 14px 0; font: 700 18px var(--display); }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fbfbfd; color: #1d1d1f; -webkit-font-smoothing: antialiased; }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 24px; text-align: center; }
+  h1 { font-size: 40px; font-weight: 600; letter-spacing: -.022em; margin: 0 0 6px; }
+  #status { color: #6e6e73; font-size: 17px; margin: 0 0 22px; }
+  button { font: inherit; border: 0; border-radius: 980px; padding: 11px 26px; cursor: pointer; background: #0071e3; color: #fff; }
+  button:hover:enabled { background: #0077ed; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.link { background: none; color: #0066cc; padding: 6px 10px; }
+  button.link:hover { background: none; text-decoration: underline; }
+  :focus-visible { outline: 3px solid #0071e355; outline-offset: 2px; }
+  input { accent-color: #0071e3; }
+  input[type=text] { flex: 1; font: inherit; padding: 9px 14px; border: 1px solid #d2d2d7; border-radius: 10px; }
+  canvas { display: block; width: 100%; height: 520px; margin: 20px 0; }
+  .empty canvas, .empty #results { display: none; }
+  details { background: #fff; border: 1px solid #e8e8ed; border-radius: 14px; padding: 0 18px; margin-top: 10px; text-align: left; }
+  summary { display: flex; justify-content: space-between; cursor: pointer; padding: 15px 0; font-weight: 600; }
+  summary span { color: #6e6e73; font-weight: 400; }
   details[open] { padding-bottom: 14px; }
-  .item { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-  .item small { color: var(--soft); margin-left: auto; text-align: right; max-width: 60%; }
+  .item { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #f0f0f3; overflow-wrap: anywhere; align-items: center; }
+  .item small { color: #6e6e73; margin-left: auto; text-align: right; max-width: 55%; }
+  .item button { padding: 4px 12px; font-size: 13px; }
   .list { max-height: 320px; overflow: auto; }
-  @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } }
+  .row { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+  .muted { color: #6e6e73; margin: 4px 0 10px; }
 </style>
-<main>
-  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#221d16"/><path d="M9 20l13-6-5 9-2-4z" fill="#f08a4b"/></svg>Tidyfly<span>Stays on this computer</span></div>
-  <h1>Sorting my <em id="title">files</em></h1>
-  <div class="sheet">
-    <div class="row" id="places"></div>
-    <div class="row">
-      <input type="text" id="other" placeholder="Another folder (optional)" aria-label="Another folder">
-      <label><input type="checkbox" id="deep"> Also check subfolders for copies</label>
-    </div>
-    <div class="row">
-      <button id="scan">Show me the plan</button>
-      <button id="sort" class="main" disabled>Yes, do this</button>
-      <button id="undo">Undo last sort</button>
-      <button id="claude">Check Claude storage</button>
-    </div>
-    <div id="warn"></div>
-    <div id="status" role="status">The plan only reads your files. Nothing moves until you say yes.</div>
-  </div>
-  <div class="stats">
-    <div><b id="nfiles">0</b>files</div>
-    <div><b id="ncopies">0</b>exact copies</div>
-    <div><b id="nfolders">0</b>folders</div>
-    <div><b id="nspace">0 MB</b>goes to Trash</div>
-  </div>
+<main class="empty" id="main">
+  <h1 id="title">Tidyfly</h1>
+  <p id="status" role="status">One scan of your storage. System files are never touched.</p>
+  <button id="scan">Scan</button>
+  <button id="sort" hidden>Clean up</button>
   <canvas id="web"></canvas>
-  <details open><summary>Biggest files and installers</summary>
-    <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick all suggested</button></p><div class="list" id="big"></div></details>
-  <details><summary>Exact copies</summary><p class="muted">Nothing is removed unless you tick it.</p><p><button id="allcopies">Tick all copies</button></p><div class="list" id="copies"></div></details>
-  <details><summary>Where each file goes</summary><p class="muted">Untick anything you want left where it is.</p><p><button id="nomoves">Untick all</button> <button id="allmoves">Tick all</button></p><div class="list" id="moves"></div></details>
+  <div id="results">
+    <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
+    <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
+    <details><summary>Organise <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop move into folders by type.</p><div class="list" id="moves"></div></details>
+  </div>
+  <details><summary>History and settings</summary>
+    <p class="muted">Every clean-up can be undone until you empty the Trash.</p><div class="list" id="past"></div>
+    <p class="muted">Protected: never listed or moved.</p><div class="row"><input type="text" id="keep" placeholder="Folder to protect" aria-label="Folder to protect"><button id="addkeep">Protect</button></div><div class="list" id="kept"></div>
+    <p class="muted">Scan just one folder instead, for example a Google Drive folder.</p><div class="row"><input type="text" id="other" placeholder="Folder path" aria-label="Folder path"></div>
+  </details>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -79,16 +54,13 @@ const post = async (path, body) => {
   if (!r.ok) throw new Error(data.error);
   return data;
 };
-const colors = ["#cf4a17","#2f8f86","#5566d6","#c73e68","#a98310","#3d913d","#8c4fbf","#2a7fc4","#b96a3c","#6f8420","#b4479d","#5f6c7d","#888","#333","#c99"];
-const START = __START__;
-const short = n => n.split(/[\\/]/).filter(Boolean).pop() || n;
+const colors = ["#0071e3","#34c759","#ff9f0a","#ff375f","#af52de","#5ac8fa","#5856d6","#ff6b35","#30b0c7","#8e8e93","#a2845e","#32ade6","#bf5af2","#64748b","#d70015"];
 const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB";
 const canvas = $("web"), ctx = canvas.getContext("2d");
 let items = [], dots = [], hubs = [], sorted = false;
 
-
 function row(text, note, box) {
-  const el = document.createElement("label"), name = document.createElement("span"), small = document.createElement("small");
+  const el = document.createElement(box ? "label" : "div"), name = document.createElement("span"), small = document.createElement("small");
   el.className = "item";
   if (box) el.append(box);
   name.textContent = text;
@@ -96,11 +68,7 @@ function row(text, note, box) {
   el.append(name, small);
   return el;
 }
-
 const fill = (id, rows, empty) => $(id).replaceChildren(...(rows.length ? rows : [empty]));
-const ticked = () => [...document.querySelectorAll("#big input:checked, #copies input:checked")].map(b => b.value);
-const skipped = () => [...document.querySelectorAll("#moves input:not(:checked)")].map(b => b.value);
-const trashed = () => { const t = new Set(ticked()); return items.filter(f => t.has(f.path)); };
 function check(f, on) {
   const box = document.createElement("input");
   box.type = "checkbox";
@@ -109,24 +77,32 @@ function check(f, on) {
   box.onchange = count;
   return box;
 }
-const tickAll = (list, on) => { document.querySelectorAll(list + " input").forEach(b => b.checked = on); count(); };
-const count = () => $("nspace").textContent = mb(trashed().reduce((n, f) => n + f.size, 0));
+const ticked = () => [...document.querySelectorAll("#safe input:checked, #check input:checked")].map(b => b.value);
+const skipped = () => [...document.querySelectorAll("#moves input:not(:checked)")].map(b => b.value);
+const moving = () => document.querySelectorAll("#moves input:checked").length;
+function count() {
+  const t = new Set(ticked()), size = items.filter(f => t.has(f.path)).reduce((n, f) => n + f.size, 0);
+  $("nsafe").textContent = `${t.size} ticked · ${mb(size)}`;
+  $("nmoves").textContent = `${moving()} files`;
+  $("title").textContent = size ? `${mb(size)} can be freed` : moving() ? `${moving()} files to organise` : "Already tidy";
+  $("sort").disabled = !t.size && !moving();
+}
+const isSafe = f => f.tick || f.action === "trash" || f.action === "empty" || /^(Unfinished|Old installer|Old error|Empty|Cache)/.test(f.note);
 
 function show() {
-  const copies = items.filter(f => f.action === "trash"), moves = items.filter(f => f.action === "move");
-  $("nfiles").textContent = items.length;
-  $("ncopies").textContent = copies.length;
-  $("nfolders").textContent = new Set(moves.map(f => f.to)).size;
-  fill("copies", copies.map(f => row(f.path, f.note, check(f, false))), "No exact copies.");
-  fill("moves", moves.map(f => row(f.name, "→ " + f.to, check(f, true))), "Nothing to move.");
-  const big = items.filter(f => f.action !== "trash").sort((a, b) => b.size - a.size)
-    .filter((f, i) => i < 15 || f.note);
-  fill("big", big.map(f => {
-    const box = check(f, false);
+  const bySize = (a, b) => b.size - a.size;
+  const safe = items.filter(isSafe).sort(bySize);
+  const rest = items.filter(f => !isSafe(f) && f.action !== "move").sort(bySize).slice(0, 100);
+  const moves = items.filter(f => f.action === "move");
+  const line = f => {
+    const box = check(f, f.tick);
     box.disabled = f.action === "info";
-    box.dataset.junk = f.note && f.action !== "info" ? "1" : "";
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
-  }), "Nothing here.");
+  };
+  fill("safe", safe.map(line), "Nothing to clean up.");
+  fill("check", rest.map(line), "Nothing here.");
+  fill("moves", moves.map(f => row(f.name, "→ " + f.to, check(f, true))), "Nothing to move.");
+  $("ncheck").textContent = `${rest.length} items`;
   count();
   build();
 }
@@ -152,10 +128,11 @@ function tile(color, label, img) {
 }
 
 function build() {
-  const names = [...new Set(items.map(f => f.action === "trash" ? "Copies" : f.cat))];
+  const files = items.filter(f => f.action !== "empty");
+  const names = [...new Set(files.map(f => f.action === "trash" ? "Copies" : f.cat))];
   hubs = names.map((name, i) => ({ name, color: name === "Copies" ? "#9a948c" : colors[i % colors.length], got: 0, total: 0 }));
-  const shown = items.slice(0, 1200);
-  for (const f of items) hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)].total++;
+  const shown = files.slice(0, 1200);
+  for (const f of files) hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)].total++;
   let thumbs = 0;
   dots = shown.map((f, i) => {
     const hub = hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)];
@@ -163,7 +140,7 @@ function build() {
     const d = { hub, f, a: i * 2.39996, r: Math.sqrt((i + .5) / shown.length), pic: tile(hub.color, ext), go: null };
     if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
       // decode straight to a small size, so big photos do not fill the memory
-      fetch(`/thumb?i=${i}&t=__TOKEN__`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 96 }))
+      fetch(`/thumb?i=${items.indexOf(f)}&t=__TOKEN__`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 96 }))
         .then(img => d.pic = tile(hub.color, ext, img)).catch(() => {});
     }
     return d;
@@ -208,8 +185,8 @@ function draw(now) {
     const [x, y, cw, ch] = hub.box;
     ctx.fillStyle = hub.color + "33";
     ctx.beginPath(); ctx.roundRect(x, y, cw * .42, 16, [9, 9, 0, 0]); ctx.fill();
-    ctx.shadowColor = "#3a2a1022"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
-    ctx.fillStyle = "#fffdf9"; ctx.strokeStyle = "#e4dacb";
+    ctx.shadowColor = "#00000022"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+    ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#e8e8ed";
     ctx.beginPath(); ctx.roundRect(x, y + 7, cw, ch - 7, 12); ctx.fill();
     ctx.shadowColor = "transparent"; ctx.stroke();
     ctx.fillStyle = hub.color; ctx.font = "600 13px -apple-system, Segoe UI, sans-serif";
@@ -218,10 +195,10 @@ function draw(now) {
     ctx.fillText(sorted ? `${hub.got} of ${hub.total}` : hub.total, x + cw - 10, y + 24);
     hub.got = 0;
   }
-  if (sorted && dots.every(d => d.go === null || now > d.go + 700)) {
-    ctx.textAlign = "center"; ctx.fillStyle = "#cf4a17"; ctx.font = "700 34px Palatino, serif";
+  if (sorted && dots.length && dots.every(d => d.go === null || now > d.go + 700)) {
+    ctx.textAlign = "center"; ctx.fillStyle = "#1d1d1f"; ctx.font = "600 28px -apple-system, Segoe UI, sans-serif";
     if (dots.every(d => d.go !== null)) ctx.fillText("All sorted", cx, cy);
-    ctx.fillStyle = "#756b5e"; ctx.font = "500 14px 'Avenir Next', 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#6e6e73"; ctx.font = "500 14px 'Avenir Next', 'Segoe UI', sans-serif";
     if (dots.every(d => d.go !== null)) ctx.fillText("Undo puts everything back", cx, cy + 26);
   }
   const size = Math.max(9, Math.min(34, radius * 2.2 / Math.sqrt(dots.length || 1)));
@@ -242,60 +219,79 @@ function draw(now) {
 
 const run = fn => () => fn().catch(e => $("status").textContent = e.message);
 
-async function scan() {
-  const folders = [...document.querySelectorAll("#places input:checked")].map(b => b.value).concat($("other").value.trim()).filter(Boolean);
-  $("status").textContent = "Reading your files…";
-  $("sort").disabled = true;
-  items = (await post("/scan", { folders, deep: $("deep").checked })).items;
-  $("title").textContent = folders.map(short).join(", ");
-  show();
-  $("sort").disabled = !items.length;
-  $("status").textContent = "This is the plan. Check the lists below, then press Yes.";
-}
-
-$("scan").onclick = run(scan);
-$("claude").onclick = run(async () => {
-  $("status").textContent = "Measuring Claude storage…";
-  items = (await post("/claude")).items;
-  $("title").textContent = "Claude storage";
-  show();
-  $("sort").disabled = !items.length;
-  $("status").textContent = `${mb(items.reduce((n, f) => n + f.size, 0))} listed. Tick what to remove in the list at the bottom, then press Yes.`;
+$("scan").onclick = run(async () => {
+  $("status").textContent = "Scanning. This can take a few minutes. Nothing is changed.";
+  $("scan").disabled = true;
+  $("sort").hidden = true;
+  try {
+    const r = await post("/auto", { folder: $("other").value.trim() });
+    items = r.items;
+    $("main").className = "";
+    show();
+    $("status").textContent = `${r.scanned.toLocaleString()} files checked` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "");
+    $("sort").hidden = false;
+    $("scan").className = "link";
+    $("scan").textContent = "Scan again";
+  } finally {
+    $("scan").disabled = false;
+  }
 });
-$("allcopies").onclick = () => tickAll("#copies", true);
-$("nomoves").onclick = () => tickAll("#moves", false);
-$("allmoves").onclick = () => tickAll("#moves", true);
-$("junk").onclick = () => { document.querySelectorAll("#big input[data-junk='1']").forEach(b => b.checked = true); count(); };
+
 $("sort").onclick = run(async () => {
   const trash = ticked(), skip = skipped();
-  const moving = document.querySelectorAll("#moves input:checked").length;
-  if (!confirm(`Move ${moving} files into folders and ${trash.length} ticked files to the Trash?`)) return;
+  if (!confirm(`Organise ${moving()} files and move ${trash.length} items to the Trash?\n\nQuit other apps first. You can undo this until you empty the Trash.`)) return;
   $("sort").disabled = true;
   const r = await post("/sort", { trash, skip });
-  const skipSet = new Set(skip), trashSet = new Set(trash);
-  const byPath = new Map(items.map(f => [f.path, f]));
+  const skipSet = new Set(skip), trashSet = new Set(trash), byPath = new Map(items.map(f => [f.path, f]));
   fly(path => trashSet.has(path) || (byPath.get(path).action === "move" && !skipSet.has(path)));
-  $("status").textContent = `Done: ${r.moved} files moved. ${mb(r.freed)} is in the Trash, empty it to get the space back.`
-    + (r.log ? ` Log: ${r.log}.` : "") + (r.failed.length ? ` Could not move: ${r.failed.join("; ")}` : "");
-});
-$("undo").onclick = run(async () => {
-  const r = await post("/undo");
-  $("sort").disabled = true;
-  build();
-  $("status").textContent = `Put back ${r.restored} files.` + (r.left ? ` ${r.left} could not be put back.` : "");
+  $("title").textContent = "Done";
+  $("status").textContent = `${r.moved} items moved. Empty the Trash to free ${mb(r.freed)}.` + (r.failed.length ? ` ${r.failed.length} could not be moved.` : "");
+  $("sort").hidden = true;
+  await listPast();
 });
 
+function listKept(paths) {
+  fill("kept", paths.map(path => {
+    const stop = document.createElement("button");
+    stop.textContent = "Remove";
+    stop.onclick = run(() => saveKept(paths.filter(p => p !== path)));
+    const el = row(path, "");
+    el.append(stop);
+    return el;
+  }), "Nothing protected yet.");
+}
+async function saveKept(paths) {
+  listKept((await post("/protected", { paths })).paths);
+  $("sort").hidden = true;
+  $("status").textContent = "Saved. Scan again to use it.";
+}
+$("addkeep").onclick = run(async () => {
+  const { paths } = await post("/protected");
+  await saveKept(paths.concat($("keep").value));
+  $("keep").value = "";
+});
+async function listPast() {
+  const { history } = await post("/history");
+  fill("past", history.map(h => {
+    const back = document.createElement("button");
+    back.textContent = "Undo";
+    back.onclick = run(async () => {
+      const r = await post("/undo", { id: h.id });
+      $("sort").hidden = true;
+      $("main").className = "empty";
+      $("title").textContent = "Tidyfly";
+      $("status").textContent = `Put back ${r.restored} items.` + (r.left ? ` ${r.left} could not be put back.` : "");
+      await listPast();
+    });
+    const el = row(h.when, `${h.count} items`);
+    el.append(back);
+    return el;
+  }), "No clean-ups yet.");
+}
+
 run(async () => {
-  const { places, warning } = await post("/places");
-  $("warn").textContent = warning;
-  $("places").replaceChildren(...(START.length ? START : places).map(path => {
-    const label = document.createElement("label"), box = document.createElement("input");
-    box.type = "checkbox";
-    box.value = path;
-    box.checked = START.length > 0 || short(path) === "Downloads";
-    label.append(box, " " + (/^(\/Volumes\/|[A-Z]:\\$)/.test(path) ? "Drive: " : "") + short(path));
-    return label;
-  }));
+  listKept((await post("/protected")).paths);
+  await listPast();
 })();
 requestAnimationFrame(draw);
 </script>

@@ -29,12 +29,19 @@ This puts Tidyfly in a `Tidyfly` folder in your home folder and opens it. You ne
 
 ## You stay in control
 
-- Nothing moves until you press **Yes, do this** and confirm.
-- Nothing goes to the Trash unless you tick it. Exact copies start unticked.
+- Nothing moves until you press **Clean up** and confirm.
+- Only clearly safe things start ticked. Untick anything, or add it to the protected list.
 - Untick any file you want left where it is.
 - Nothing is ever deleted for good.
+- Empty folders are listed, and removed only if you tick them.
+- **Protected folders:** add any folder or file and Tidyfly never lists or moves it.
+- **Past sorts:** every sort is kept in a history, and you can undo any of them.
 
 ## Use it
+
+Press **Scan**. Tidyfly checks your whole storage, ticks only what is clearly safe (caches, and leftovers
+and copies in Downloads and Desktop), and plans how to organise those two folders. Press **Clean up** and
+confirm. System files are never touched, and everything goes to the Trash, so it can be undone.
 
 ```bash
 git clone https://github.com/rishavm713-create/tidyfly
@@ -42,9 +49,6 @@ git clone https://github.com/rishavm713-create/tidyfly
 ```bash
 python3 tidyfly/sorter.py
 ```
-
-A page opens in your browser. Tick folders or drives, press **Show me the plan**, read it,
-then press **Yes, do this**. Try it on sample files first with `python3 sorter.py --demo`.
 
 On Windows you can also double-click `Open Tidyfly.bat`. On a Mac, double-click
 `Open Tidyfly.command`.
@@ -58,7 +62,7 @@ On Windows you can also double-click `Open Tidyfly.bat`. On a Mac, double-click
   Check it, then delete it yourself.
 - Lists your biggest files and old installers. They stay unless you tick them.
 - Keeps both files when two have the same name (adds a number).
-- Writes every move to `cleanup-log-….txt` on your Desktop, and can undo the last sort.
+- Writes every move to `cleanup-log-….txt` on your Desktop, and can undo any past sort.
 - Leaves projects (git, Premiere, After Effects and the like), apps and photo libraries alone.
 - Skips files that are only in iCloud, so nothing gets downloaded.
 
@@ -72,10 +76,11 @@ Space comes back only after you empty the Trash (with the drive still connected)
 - **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
   and sort that. Your online library is not changed.
 
-## Claude storage
+## Caches and Claude storage
 
-**Check Claude storage** shows the space Claude uses on your computer: chat logs older than 30 days
-and caches. Nothing is ticked for you. Removing a chat means you cannot resume it. Memory, settings
+**Scan whole storage** checks your files and other drives (never system files), sorts what it finds
+into **Safe to delete** and **Check first**, and moves nothing. It includes app caches over 10 MB (temp files on Windows), and the space
+Claude uses: chat logs older than 30 days and its caches. Nothing is ticked for you. Removing a chat means you cannot resume it. Memory, settings
 and skills are never listed. Storage on claude.ai itself is not touched.
 
 Speed: planning 20,000 small files took about 1.5 seconds on an Apple silicon Mac. USB drives and

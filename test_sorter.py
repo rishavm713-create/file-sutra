@@ -3,7 +3,7 @@ from pathlib import Path
 import sorter
 
 folder, trash = sorter.demo_folder().resolve(), Path(tempfile.mkdtemp()).resolve()
-sorter.UNDO, sorter.LOG_DIR = trash / "undo.json", trash
+sorter.HISTORY, sorter.LOG_DIR, sorter.PROTECTED = trash / "history", trash, trash / "protected.json"
 (folder / "filed").mkdir()
 (folder / "filed" / "keep.pdf").write_bytes((folder / "sample-14.pdf").read_bytes())
 (folder / "project").mkdir()
@@ -41,21 +41,86 @@ for bad in (Path.home(), Path.home() / "Library", Path.home() / "AppData", folde
     except ValueError:
         pass
 
+# empty folders: offered, removed only when ticked, and only while still empty
+(folder / "hollow").mkdir()
+(folder / "filled-later").mkdir()
+items = sorter.plan([folder])
+empty = {Path(i["path"]).name: i["path"] for i in items if i["action"] == "empty"}
+assert set(empty) == {"hollow", "filled-later"}
+stay = [i["path"] for i in items]
+(folder / "filled-later" / "new.txt").write_text("x")
+done = sorter.apply(items, list(empty.values()), trash, skip=stay)
+assert done["moved"] == 1 and len(done["failed"]) == 1 and not (folder / "hollow").exists()
+assert sorter.undo()["restored"] == 1 and (folder / "hollow").is_dir()
+
+# protected folders and files are never listed, and cannot be scanned
+sorter.set_protected([str(folder / "filed"), str(folder / "sample-01.mp3")])
+names = {Path(i["path"]).name for i in sorter.plan([folder], deep=True)}
+assert "keep.pdf" not in names and "sample-01.mp3" not in names and "sample-13.mp3" in names
+try:
+    sorter.plan([folder / "filed"])
+    raise AssertionError("scanned a protected folder")
+except ValueError:
+    pass
+sorter.set_protected([])
+
+# history: an older sort can be undone on its own
+before = snapshot()
+items = sorter.plan([folder])
+moves = [i for i in items if i["action"] == "move"]
+for one in moves[:2]:
+    sorter.apply([one], (), trash)
+past = sorter.history()
+assert [h["count"] for h in past] == [1, 1]
+assert sorter.undo(past[1]["id"])["restored"] == 1 and Path(moves[0]["path"]).exists() and not Path(moves[1]["path"]).exists()
+assert sorter.undo()["restored"] == 1 and snapshot() == before and sorter.history() == []
+
+# whole storage: home files are listed, system Library is not, and nothing can be moved without a tick
+import os
+pretend = Path(tempfile.mkdtemp()).resolve()
+saved = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")}
+os.environ.update(HOME=str(pretend), USERPROFILE=str(pretend), APPDATA=str(pretend / "A"), LOCALAPPDATA=str(pretend / "L"))
+sorter.drives = lambda: []
+for rel in ("Movies/a.mp4", "Desktop/a copy.mp4", "Library/secret.mp4"):
+    (pretend / rel).parent.mkdir(parents=True, exist_ok=True)
+    (pretend / rel).write_bytes(b"v" * 2000)
+r = sorter.whole_storage(min_copy=1)
+assert r["scanned"] == 2 and sum(i["action"] == "trash" for i in r["items"]) == 1
+assert not any("secret" in i["path"] for i in r["items"]) and not any(i["action"] == "move" for i in r["items"])
+assert sorter.apply(r["items"], (), trash)["moved"] == 0
+for k, v in saved.items():
+    os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+
+# the one-button scan ticks only safe things, and never moves files that sit beside a project
+box = Path(tempfile.mkdtemp()).resolve()
+for name in ("a.pdf", "a copy.pdf", "x.crdownload", "photo.jpg"):
+    (box / name).write_text("same" if name.endswith("pdf") else name)
+got = {Path(i["path"]).name: i for i in sorter.auto(box)["items"]}
+assert got["a copy.pdf"]["tick"] and got["x.crdownload"]["tick"] and not got["photo.jpg"]["tick"]
+assert got["photo.jpg"]["action"] == "move"
+(box / "edit.prproj").write_text("p")
+assert not any(i["action"] == "move" for i in sorter.auto(box)["items"])
+
 # Claude storage: only old chats and caches are offered, and removal can be undone
 import os, time
 fake = Path(tempfile.mkdtemp()).resolve()
-real = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "APPDATA")}
-os.environ.update(HOME=str(fake), USERPROFILE=str(fake), APPDATA=str(fake / "AppData"))
+real = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")}
+os.environ.update(HOME=str(fake), USERPROFILE=str(fake), APPDATA=str(fake / "AppData"), LOCALAPPDATA=str(fake / "Local"))
+cache = fake / ("Local/Temp" if sorter.WINDOWS else "Library/Caches")
+for name in ("some.app", "com.apple.thing"):
+    (cache / name).mkdir(parents=True)
+    (cache / name / "blob").write_bytes(b"x" * 100)
+    os.utime(cache / name, (time.time() - 90 * 86400,) * 2)
 chats = fake / ".claude" / "projects" / "p"
 (chats / "old" / "tool").mkdir(parents=True)
 (chats / "memory").mkdir()
 for f in (chats / "old.jsonl", chats / "old" / "tool" / "out.txt", chats / "new.jsonl", chats / "memory" / "MEMORY.md"):
     f.write_text("data")
 os.utime(chats / "old.jsonl", (time.time() - 90 * 86400,) * 2)
-found = sorter.claude_storage()
-assert sorted(Path(i["path"]).name for i in found) == ["old", "old.jsonl"]
+found = sorter.claude_storage(min_cache=1)
+assert sorted(Path(i["path"]).name for i in found) == ["old", "old.jsonl", "some.app"]
 done = sorter.apply(found, [i["path"] for i in found], trash)
-assert done["moved"] == 2 and not done["failed"] and (chats / "new.jsonl").exists()
+assert done["moved"] == 3 and not done["failed"] and (chats / "new.jsonl").exists()
 assert sorter.undo()["left"] == 0 and (chats / "old" / "tool" / "out.txt").exists()
 for k, v in real.items():
     os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)

@@ -2,7 +2,7 @@
 """Tidyfly: tidies folders and external drives on Mac and Windows, after showing you the plan.
 
 Nothing leaves the computer. Files are never deleted: only the files you tick go to the Trash,
-every move is written to a log on the Desktop, and the last sort can be undone.
+every move is written to a log on the Desktop, and any past sort can be undone.
 Usage: python3 sorter.py [--demo] [--no-open]
 """
 import hashlib
@@ -20,7 +20,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
-UNDO = HERE / "undo.json"
+HISTORY = HERE / "history"  # one file per sort
+PROTECTED = HERE / "protected.json"
 LOG_DIR = Path.home() / "Desktop"
 VOLUMES = Path("/Volumes")
 PORT = 8770
@@ -128,19 +129,21 @@ def is_project(folder, names):
             or any(Path(n).suffix.lower() in PROJECT_EXTS for n in names))
 
 
-def walk(root, deep):
-    """Loose files of root, plus files in subfolders when deep. Projects and bundles are skipped."""
+def walk(root, deep, keep=()):
+    """Loose files of root, plus files in subfolders when deep. Projects, bundles and protected skipped."""
+    system = Path.home().resolve()  # its Library folder belongs to macOS and apps
     for folder, dirs, names in os.walk(root):
         folder = Path(folder)
         if folder != root and is_project(folder, names + dirs):
             dirs.clear()
             continue
         dirs[:] = [d for d in dirs if deep and not d.startswith(".") and d.lower() not in SKIP_DIRS
-                   and Path(d).suffix.lower() not in BUNDLES]
+                   and Path(d).suffix.lower() not in BUNDLES and not is_protected(folder / d, keep)
+                   and not (folder == system and d == "Library")]
         for n in sorted(names):
             p = folder / n
             if (not n.startswith(".") and n.lower() not in KEEP and p.suffix.lower() not in SHORTCUTS
-                    and p.is_file() and not p.is_symlink()):
+                    and p.is_file() and not p.is_symlink() and not is_protected(p, keep)):
                 yield p
 
 
@@ -186,9 +189,11 @@ def duplicates(files):
 
 def plan(roots, deep=False):
     """Everything that would happen. Reads only."""
-    found = {}
+    found, keep = {}, [Path(k) for k in protected()]
     for root in roots:
-        for p in walk(root, deep):
+        if is_protected(root, keep):
+            raise ValueError(f"{root.name} is protected. Remove it from the protected list first.")
+        for p in walk(root, deep, keep):
             found.setdefault(p, root)
     copies = duplicates([(root, p) for p, root in found.items()])
     items = []
@@ -207,30 +212,42 @@ def plan(roots, deep=False):
         if not item["note"] and cat == "Installers":
             item["note"] = "Old installer"
         items.append(item)
+    for root in roots:
+        for p in empty_folders(root, deep, keep):
+            items.append({"path": str(p), "root": str(root), "name": p.name, "size": 0, "cat": "Empty folders",
+                          "action": "empty", "to": "", "note": "Empty folder"})
     return items
 
 
 def size_of(path):
     if path.is_file():
         return path.stat().st_size
-    total = 0
-    for folder, _, names in os.walk(path):
-        for n in names:
-            try:
-                total += os.lstat(os.path.join(folder, n)).st_size
-            except OSError:
-                pass
+    total, todo = 0, [path]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for e in entries:
+                    if e.is_dir(follow_symlinks=False):
+                        todo.append(e.path)
+                    else:
+                        total += e.stat(follow_symlinks=False).st_size
+        except OSError:
+            pass
     return total
 
 
-def claude_storage(days=30):
-    """Space used by Claude on this computer. Lists only; memory, settings and skills are never offered."""
+def claude_storage(days=30, min_cache=10_000_000):
+    """App caches, temp files and Claude's space. Lists only; memory, settings and skills are never offered."""
     home = Path.home()
     app = (Path(os.environ.get("APPDATA", home / "AppData/Roaming")) if WINDOWS
            else home / "Library/Application Support") / "Claude"
     items = []
 
+    keep = [Path(k) for k in protected()]
+
     def add(path, cat, note, action="stay"):
+        if is_protected(path.resolve(), keep) or any(path.resolve() in k.parents for k in keep):
+            return
         try:
             size = size_of(path)
         except OSError:
@@ -253,8 +270,89 @@ def claude_storage(days=30):
     for name in ("Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"):
         add(app / name, "Caches", "Cache, rebuilt by itself. Quit Claude first")
     add(home / ".claude" / "debug", "Caches", "Old error logs")
+    if WINDOWS:
+        caches = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local")) / "Temp"
+    else:
+        caches = home / "Library" / "Caches"
+    try:
+        entries = sorted(caches.iterdir())
+    except OSError:
+        entries = []
+    for path in entries:
+        # Apple's own caches belong to the system; recent temp files may be in use
+        try:
+            if (path.is_symlink() or path.name.startswith(("com.apple.", ".")) or path.name == "CloudKit"
+                    or (WINDOWS and path.stat().st_mtime > time.time() - 86400) or size_of(path) < min_cache):
+                continue
+        except OSError:
+            continue
+        add(path, "App caches", "Cache, usually rebuilt or downloaded again. Quit that app first")
     add(app / "vm_bundles", "Claude's computer", "Shown for information. Claude needs it", "info")
     return items
+
+
+def is_backup_drive(path):
+    return (path / "Backups.backupdb").exists() or (path / "backup_manifest.plist").exists()
+
+
+def whole_storage(min_copy=1_000_000, top=150):
+    """Your files on this computer and other drives, never system files. Lists only, moves nothing."""
+    home = Path.home().resolve()
+    keep = [Path(k) for k in protected()]
+    found, sizes = {}, {}
+    for root in [home] + [d for d in drives() if not is_backup_drive(d)]:
+        for p in walk(root, True, keep):
+            try:
+                sizes[p] = p.stat().st_size
+                found[p] = root
+            except OSError:
+                pass
+    copies = duplicates([(root, p) for p, root in found.items() if sizes[p] >= min_copy])
+    biggest = set(sorted(sizes, key=sizes.get, reverse=True)[:top])
+    items = []
+    for p, root in found.items():
+        cat, note = category(p), ""
+        if p in copies:
+            note = f"Exact copy. Keeping {copies[p]}"
+        elif p.suffix.lower() in PARTIAL:
+            note = "Unfinished download"
+        elif cat == "Installers":
+            note = "Old installer"
+        if note or p in biggest:
+            items.append({"path": str(p), "root": str(root), "name": p.name, "size": sizes[p], "cat": cat,
+                          "action": "trash" if p in copies else "stay", "to": "", "note": note})
+    disk = shutil.disk_usage(home)
+    return {"items": items + claude_storage(), "scanned": len(found), "used": disk.used, "total": disk.total}
+
+
+def auto(only=None):
+    """One scan for everything: what can be cleaned, and how Downloads and Desktop would be tidied.
+    Only clearly safe things are marked "tick". Nothing changes until the user confirms."""
+    home = Path.home().resolve()
+    tidy = [only] if only else [home / n for n in ("Downloads", "Desktop") if (home / n).is_dir()]
+    result = {"items": [], "scanned": 0, "used": 0, "total": 0} if only else whole_storage()
+    by_path = {i["path"]: i for i in result["items"]}
+    keep = [Path(k) for k in protected()]
+    tidy = [t for t in tidy if not is_protected(t, keep)]
+    # moving media that a project file next to it links to would break the project
+    linked = {str(t) for t in tidy if any(p.suffix.lower() in PROJECT_EXTS for p in t.iterdir())}
+    for item in plan(tidy):
+        known = by_path.get(item["path"])
+        if item["root"] in linked and item["action"] == "move":
+            item["action"] = "stay"
+        if not known:
+            by_path[item["path"]] = item
+        elif item["action"] != "stay":
+            known.update(action=item["action"], to=item["to"], note=known["note"] or item["note"])
+    places = [str(t) + os.sep for t in tidy]
+    for item in by_path.values():
+        here = item["path"].startswith(tuple(places)) if places else False
+        item["tick"] = (item["cat"] in ("App caches", "Caches")
+                        or here and item["action"] in ("trash", "empty")
+                        or here and item["note"] in ("Unfinished download", "Old installer", "Empty file"))
+    result["items"] = list(by_path.values())
+    result["scanned"] = max(result["scanned"], len(result["items"]))
+    return result
 
 
 def free_name(target):
@@ -280,18 +378,25 @@ def trash_for(path):
     return Path.home() / ".Trash"
 
 
-def move(src, dst_dir, log):
+def journal_lines(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def move(src, dst_dir, journal):
     dst_dir.mkdir(parents=True, exist_ok=True)
     dst = free_name(dst_dir / src.name)
     shutil.move(str(src), str(dst))
-    log.append([str(src), str(dst)])
-    # saved after every file so Undo still works if a later move fails
-    UNDO.write_text(json.dumps(log), encoding="utf-8")
+    # appended after every file, so Undo still works if a later move fails
+    with journal.open("a", encoding="utf-8") as f:
+        f.write(json.dumps([str(src), str(dst)]) + "\n")
+    return dst
 
 
 def apply(items, trash=(), trash_dir=None, skip=()):
     """Carry out the plan the user saw. Only ticked files (trash) go to the Trash; skip stays put."""
-    log, failed, freed = [], [], 0
+    HISTORY.mkdir(exist_ok=True)
+    journal = HISTORY / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}.jsonl"
+    moved, failed, freed = 0, [], 0
     log_file = (LOG_DIR if LOG_DIR.is_dir() else Path.home()) / f"cleanup-log-{time.strftime('%Y%m%d-%H%M%S')}.txt"
     ticked, skip = set(trash), set(skip)
     for item in items:
@@ -300,27 +405,49 @@ def apply(items, trash=(), trash_dir=None, skip=()):
         if not binned and (item["action"] != "move" or item["path"] in skip):
             continue
         try:
+            if item["action"] == "empty" and not is_empty(src):
+                raise OSError("it is no longer empty")
             if src.is_file() and src.stat().st_size != item["size"]:
                 raise OSError("it changed after the scan")
-            move(src, (trash_dir or trash_for(src)) if binned else Path(item["to"]), log)
+            dst = move(src, (trash_dir or trash_for(src)) if binned else Path(item["to"]), journal)
         except OSError as e:
             failed.append(f"{src.name}: {e.strerror or e}")
             continue
+        moved += 1
         freed += item["size"] if binned else 0
         with log_file.open("a", encoding="utf-8") as f:
-            f.write(f"{'TRASHED' if binned else 'MOVED'}\t{log[-1][0]}\t->\t{log[-1][1]}\n")
-    return {"moved": len(log), "failed": failed, "freed": freed, "log": str(log_file) if log else ""}
+            f.write(f"{'TRASHED' if binned else 'MOVED'}\t{src}\t->\t{dst}\n")
+    return {"moved": moved, "failed": failed, "freed": freed, "log": str(log_file) if moved else ""}
 
 
-def undo():
-    if not UNDO.exists():
+def history():
+    """Past sorts that can still be undone, newest first."""
+    if not HISTORY.is_dir():
+        return []
+    out = []
+    for journal in sorted(HISTORY.glob("*.jsonl"), key=lambda p: int(p.stem.split("-")[2]), reverse=True):
+        moves = journal_lines(journal)
+        if moves:
+            day, clock = journal.stem.split("-")[:2]
+            out.append({"id": journal.stem, "count": len(moves), "folder": str(Path(moves[0][0]).parent),
+                        "when": f"{day[:4]}-{day[4:6]}-{day[6:]} {clock[:2]}:{clock[2:4]}"})
+    return out
+
+
+def undo(entry=""):
+    """Put one sort back: the one named, or the newest."""
+    past = [h["id"] for h in history()]
+    entry = entry or (past[0] if past else "")
+    if entry not in past:
         raise ValueError("Nothing to undo.")
-    log, left = json.loads(UNDO.read_text(encoding="utf-8")), []
+    journal = HISTORY / f"{entry}.jsonl"
+    log, left = journal_lines(journal), []
     for src, dst in reversed(log):
         src, dst = Path(src), Path(dst)
         try:
             if src.exists():
                 raise OSError("a new file has that name")
+            src.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(dst), str(src))
         except OSError:
             left.append([str(src), str(dst)])
@@ -329,10 +456,56 @@ def undo():
         if parent.name in OURS and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
     if left:
-        UNDO.write_text(json.dumps(left[::-1]), encoding="utf-8")
+        journal.write_text("".join(json.dumps(m) + "\n" for m in left[::-1]), encoding="utf-8")
     else:
-        UNDO.unlink()
+        journal.unlink()
     return {"restored": len(log) - len(left), "left": len(left)}
+
+
+def protected():
+    try:
+        return json.loads(PROTECTED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def is_protected(path, keep):
+    return any(k == path or k in path.parents for k in keep)
+
+
+def set_protected(paths):
+    clean = []
+    for raw in paths:
+        if not raw.strip():
+            continue
+        path = Path(raw.strip()).expanduser().resolve()
+        if not path.exists():
+            raise ValueError(f"That does not exist: {path}")
+        clean.append(str(path))
+    PROTECTED.write_text(json.dumps(sorted(set(clean))), encoding="utf-8")
+    return protected()
+
+
+def is_empty(path):
+    """A folder with nothing in it but the files computers make by themselves."""
+    return path.is_dir() and not path.is_symlink() and all(
+        n.lower() in KEEP | {".ds_store"} for n in os.listdir(path))
+
+
+def empty_folders(root, deep, keep):
+    for folder, dirs, names in os.walk(root):
+        folder = Path(folder)
+        if folder != root:
+            if is_project(folder, names + dirs):
+                dirs.clear()
+                continue
+            if is_empty(folder) and folder.name not in OURS:
+                yield folder
+            if not deep:
+                dirs.clear()
+                continue
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS
+                   and Path(d).suffix.lower() not in BUNDLES and not is_protected(folder / d, keep)]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -383,14 +556,22 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Pick at least one folder or drive.")
                 Handler.items = plan(roots, bool(data.get("deep")))
                 return self.reply(200, {"items": Handler.items})
-            if self.path == "/claude":
-                Handler.items = claude_storage()
-                return self.reply(200, {"items": Handler.items})
+            if self.path == "/auto":
+                only = data.get("folder") or (self.start[0] if self.start else "")
+                result = auto(check_folder(only) if only else None)
+                Handler.items = result["items"]
+                return self.reply(200, result)
             if self.path == "/sort":
                 result, Handler.items = apply(Handler.items, data.get("trash", []), skip=data.get("skip", [])), []
                 return self.reply(200, result)
             if self.path == "/undo":
-                return self.reply(200, undo())
+                return self.reply(200, undo(data.get("id", "")))
+            if self.path == "/history":
+                return self.reply(200, {"history": history()})
+            if self.path == "/protected":
+                paths = set_protected(data["paths"]) if "paths" in data else protected()
+                Handler.items = []  # an old plan may list something that is now protected
+                return self.reply(200, {"paths": paths})
             self.reply(404, {"error": "Not found"})
         except (ValueError, OSError) as e:
             self.reply(400, {"error": str(e)})
@@ -425,10 +606,11 @@ def demo_folder():
 
 
 def main():
-    global LOG_DIR
+    global LOG_DIR, HISTORY, PROTECTED
     if "--demo" in sys.argv:
         Handler.start = [str(demo_folder())]
-        LOG_DIR = Path(tempfile.gettempdir())
+        LOG_DIR = Path(tempfile.mkdtemp(prefix="sorter-demo-data-"))
+        HISTORY, PROTECTED = LOG_DIR / "history", LOG_DIR / "protected.json"
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Tidyfly is running: http://127.0.0.1:{PORT}  (close this window to stop)")
     if "--no-open" not in sys.argv:
