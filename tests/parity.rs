@@ -172,7 +172,10 @@ fn parity_with_python() {
     assert!(tick("a copy.pdf") && tick("x.crdownload") && !tick("photo.jpg"));
     assert_eq!(got["photo.jpg"].action, "move");
     put(boxed.join("edit.prproj"), "p");
-    assert!(!auto(Some(&boxed)).unwrap().items.iter().any(|i| i.action == "move"));
+    // what the project links to stays put, papers are still sorted
+    let beside = by(&auto(Some(&boxed)).unwrap().items);
+    assert!(beside["photo.jpg"].action == "stay" && beside["edit.prproj"].action == "stay");
+    assert!(beside.values().filter(|i| i.action == "move").all(|i| matches!(i.cat.as_str(), "PDFs" | "Documents" | "Sheets" | "Slides" | "Invoices" | "Archives" | "Installers")));
 
     fs::remove_file(boxed.join("edit.prproj")).unwrap();
     let names_in = |d: &Path| snapshot(d).into_keys().collect::<Vec<_>>();

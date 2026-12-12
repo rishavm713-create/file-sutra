@@ -92,6 +92,7 @@ File operations can have consequences. Read these notes before running the inter
 
 - **Organises by itself:** opening the app sorts loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and at the top of other drives into type folders in the same place and tidies messy file names. Undo puts them back.
 - Nothing goes to the Trash without your confirmation. Undo is not a substitute for a backup.
+- **Creative work:** Photoshop and other design files go into a Design folder. Beside a Premiere, After Effects or Resolve project, the project, footage, images and audio stay where they are so links do not break; only papers, archives and installers are sorted.
 - Moving files referenced by another application can break links. Keep media and assets together with their project files.
 - System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.
 - Cloud-synced folders may sync file changes to other devices.

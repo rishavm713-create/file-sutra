@@ -66,7 +66,7 @@ const CATEGORIES: [(&str, &str); 12] = [
     ("Documents", "doc docx txt rtf md pages odt epub gdoc"),
     ("Sheets", "xls xlsx csv tsv numbers gsheet"),
     ("Slides", "ppt pptx key gslides"),
-    ("Design", "psd ai fig sketch prproj aep drp xd mogrt cube"),
+    ("Design", "psd psb indd blend c4d ai fig sketch prproj aep drp xd mogrt cube"),
     ("Archives", "zip rar 7z tar gz tgz bz2"),
     ("Installers", "dmg pkg iso exe msi apk"),
     ("Code", "py js ts jsx tsx html css json sh ipynb java c cpp swift go rs"),
@@ -788,7 +788,9 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
     }
     let mut at: HashMap<String, usize> = result.items.iter().enumerate().map(|(i, it)| (it.path.clone(), i)).collect();
     for mut it in plan(&tidy, false)? {
-        if linked.contains(&it.root) && it.action == "move" {
+        // what a project links to stays; papers, archives and installers still get sorted
+        let paper = matches!(it.cat.as_str(), "PDFs" | "Documents" | "Sheets" | "Slides" | "Invoices" | "Archives" | "Installers");
+        if linked.contains(&it.root) && it.action == "move" && !paper {
             it.action = "stay".into();
         }
         match at.get(&it.path) {
