@@ -24,3 +24,10 @@ jobs:
         run: |
           cp "target/${{ matrix.target }}/release/filesutra$([[ "${{ matrix.asset }}" == *.exe ]] && echo .exe)" "${{ matrix.asset }}"
           gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber
+      - name: build the Mac window
+        if: matrix.asset == 'filesutra-macos-arm64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash mac/build.sh filesutra-window-macos
+          gh release upload "$GITHUB_REF_NAME" filesutra-window-macos --clobber

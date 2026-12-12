@@ -198,7 +198,9 @@ fn run(args: &[String]) -> Result<()> {
         Ok(server) => server,
         // opened a second time: show the window of the one already running
         Err(_) if args.iter().any(|a| a == "--app") => {
-            open_browser(&url);
+            if !args.iter().any(|a| a == "--no-open") {
+                open_browser(&url);
+            }
             return Ok(());
         }
         Err(e) => return Err(Error(format!("Cannot use port {PORT}: {e}"))),
