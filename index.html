@@ -44,6 +44,10 @@
   .hit small { display: block; color: #86868b; }
   #update { position: fixed; top: 10px; right: 14px; z-index: 5; font: inherit; font-size: 12px; padding: 3px 10px; border: 0; border-radius: 99px; background: none; color: #86868b; opacity: 1; }
   #update:not(:disabled) { background: #0071e3; color: #fff; cursor: pointer; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid #e5e5ea; }
+  .group label { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .group img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }
+  .group small { color: #86868b; }
 </style>
 <main class="empty" id="main">
   <h1 id="title">File Sutra</h1>
@@ -61,7 +65,8 @@
   <form id="find"><input id="q" type="search" placeholder="Find a book, film or document…" aria-label="Find a file"><div id="kinds" hidden><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="Videos" aria-pressed="false">Videos</button><button type="button" data-k="Documents" aria-pressed="false">Documents</button><button type="button" data-k="Photos" aria-pressed="false">Photos</button><button type="button" data-k="Audio" aria-pressed="false">Audio</button></div><div class="list" id="hits"></div></form>
   <canvas id="web"></canvas>
   <div id="results">
-    <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
+    <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><p><button id="copies" class="link">Select all copies</button></p><div class="list" id="safe"></div></details>
+    <details><summary>Similar photos <span id="nsimilar"></span></summary><p class="muted">Shots that look almost the same. Nothing is ticked: pick the ones to remove, then press "Free up".</p><p><button id="look" class="link">Find similar photos</button></p><div id="similar"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
     <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Messy names are fixed by themselves. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
   <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Series, films, books, resumes, invoices and IDs get their own folders. Photos, videos, music and documents go to their home folders.</p><div class="list" id="moves"></div></details>
@@ -101,7 +106,7 @@ function check(f, on) {
   box.onchange = () => { count(); offer(); };
   return box;
 }
-const ticked = () => [...document.querySelectorAll("#safe input:checked, #check input:checked")].map(b => b.value);
+const ticked = () => [...document.querySelectorAll("#safe input:checked, #check input:checked, #similar input:checked")].map(b => b.value);
 const skipped = () => [...document.querySelectorAll("#moves input:not(:checked)")].map(b => b.value);
 const moving = () => document.querySelectorAll("#moves input:checked").length;
 function count() {
@@ -330,6 +335,37 @@ $("scan").onclick = run(async () => {
 
 // the same run as on opening: sorts whatever has arrived since
 $("organise").onclick = () => $("scan").onclick();
+$("look").onclick = run(async () => {
+  $("look").disabled = true;
+  $("look").textContent = "Looking at your photos…";
+  const { groups } = await post("/similar");
+  $("similar").replaceChildren(...groups.map(group => {
+    const row = document.createElement("div");
+    row.className = "group";
+    for (const { at, item } of group) {
+      if (!items.some(f => f.path === item.path)) items.push(item);
+      const card = document.createElement("label"), img = document.createElement("img"), note = document.createElement("small");
+      img.src = `/thumb?i=${at}&t=__TOKEN__`;
+      img.loading = "lazy";
+      img.alt = item.name;
+      card.title = item.path;
+      note.textContent = mb(item.size);
+      card.append(img, check(item, false), note);
+      row.append(card);
+    }
+    return row;
+  }));
+  $("nsimilar").textContent = `${groups.length} ${groups.length === 1 ? "group" : "groups"}`;
+  $("look").disabled = false;
+  $("look").textContent = groups.length ? "Look again" : "No similar photos found. Look again";
+  offer();
+});
+// one of each stays: only the extra copies are marked, and nothing goes without "Free up"
+$("copies").onclick = () => {
+  for (const f of items) if (f.action === "trash" && f.note.startsWith("Exact copy")) f.tick = true;
+  show();
+  offer();
+};
 
 $("sort").onclick = run(async () => {
   const trash = ticked();

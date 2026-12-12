@@ -1,4 +1,4 @@
-use chrono::{DateTime, Local};
+use chrono::{DateTime, Local, NaiveDate};
 use rayon::prelude::*;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -823,12 +823,27 @@ fn episode(word: &str) -> bool {
     w.strip_prefix('s').and_then(|r| r.split_once('e')).is_some_and(|(a, b)| digits(a, 2) && digits(b, 3))
 }
 
-/// The folder a video belongs in below the videos folder: a show, the films, or the folder itself.
+/// The season a "S02E05" mark or "Season 2" words give, and where the show's name ends.
+fn season(all: &[&str]) -> Option<(usize, u32)> {
+    if let Some(at) = all.iter().position(|w| episode(w)) {
+        return Some((at, all[at][1..].split(['e', 'E']).next()?.parse().ok()?));
+    }
+    // "S01" on its own, as whole-season files are named, needs a second sign that this is a show
+    let tagged = all.iter().any(|w| one_of(&["series", "ep", "web", "720p", "1080p", "2160p"], &w.to_lowercase()));
+    let alone = |w: &&str| w.len() == 3 && w.starts_with(['s', 'S']) && w[1..].bytes().all(|b| b.is_ascii_digit());
+    if let Some(at) = all.iter().position(alone).filter(|_| tagged) {
+        return Some((at, all[at][1..].parse().ok()?));
+    }
+    let at = all.iter().position(|w| w.eq_ignore_ascii_case("season"))?;
+    Some((at, all.get(at + 1)?.parse().ok()?))
+}
+
+/// The folder a video belongs in below the videos folder: a show's season, the films, or the folder itself.
 fn film_folder(name: &str, size: u64, films: &str) -> PathBuf {
     let all = words(stem(name));
-    if let Some(at) = all.iter().position(|w| episode(w)) {
+    if let Some((at, number)) = season(&all) {
         let show = all[..at].join(" ");
-        return if show.is_empty() { "Series".into() } else { Path::new("Series").join(show) };
+        return if show.is_empty() { "Series".into() } else { Path::new("Series").join(show).join(format!("Season {number}")) };
     }
     let quality = all.iter().any(|w| one_of(&["480p", "720p", "1080p", "2160p", "bluray", "brrip", "webrip", "hdrip", "dvdrip", "x264", "x265", "hevc"], &w.to_lowercase()));
     // a short "480p" clip is not a film: it has to be big too
@@ -881,12 +896,13 @@ fn belongs(path: &Path, size: u64) -> Option<(PathBuf, bool)> {
         "Videos" => {
             let inside = film_folder(&name, size, if videos == "Movies" { "Films" } else { "Movies" });
             let named = !inside.as_os_str().is_empty();
-            if !named && settled(videos) {
+            // your own clips are filed by date, unless you already put them in a folder
+            if !named && settled(videos) && path.parent() != Some(base.join(videos).as_path()) {
                 return None;
             }
             Some((base.join(videos).join(inside), named))
         }
-        "Photos" if !settled("Pictures") => Some((base.join("Pictures"), true)),
+        "Photos" if !settled("Pictures") || path.parent() == Some(base.join("Pictures").as_path()) => Some((base.join("Pictures"), true)),
         "Screenshots" if !settled("Pictures") => Some((base.join("Pictures").join(cat), false)),
         "Audio" if !settled("Music") => Some((base.join("Music"), true)),
         "PDFs" | "Documents" | "Sheets" | "Slides" if !settled("Documents") => {
@@ -895,6 +911,76 @@ fn belongs(path: &Path, size: u64) -> Option<(PathBuf, bool)> {
         }
         _ => None,
     }
+}
+
+/// Keeps Desktop and Downloads clear of the kinds that have no home folder of their own.
+fn leftovers(path: &Path, root: &Path, loose: bool) -> Option<(PathBuf, bool)> {
+    let cat = category(path);
+    if !loose || !matches!(cat, "Design" | "Archives" | "Installers" | "Code" | "Fonts" | "Other") {
+        return None;
+    }
+    let home = resolve(&home());
+    match name_of(root).as_str() {
+        "Desktop" if cat == "Installers" => Some((home.join("Downloads").join(cat), true)),
+        "Desktop" => Some((home.join("Documents").join(cat), true)),
+        "Downloads" => Some((root.join(cat), true)),
+        _ => None,
+    }
+}
+
+/// When a photo or clip was taken: what the camera wrote in it, else when the file last changed.
+fn taken_on(path: &Path) -> NaiveDate {
+    let camera = || -> Option<NaiveDate> {
+        let mut file = io::BufReader::new(fs::File::open(path).ok()?);
+        let data = exif::Reader::new().read_from_container(&mut file).ok()?;
+        let written = data.get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)?.display_value().to_string();
+        NaiveDate::parse_from_str(written.get(..10)?, "%Y-%m-%d").ok()
+    };
+    camera().unwrap_or_else(|| {
+        let changed = fs::metadata(path).and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH);
+        DateTime::<Local>::from(changed).date_naive()
+    })
+}
+
+/// One folder per photo, in the same order. The method is filecluster's (github.com/izikeros/filecluster):
+/// pictures taken close together are one event. Days that follow each other are one event, and five or
+/// more make a folder of their own; a few odd ones go by month.
+fn events(days: &[NaiveDate]) -> Vec<PathBuf> {
+    let mut sorted = days.to_vec();
+    sorted.sort();
+    let mut runs: Vec<Vec<NaiveDate>> = vec![];
+    for day in sorted {
+        match runs.last_mut() {
+            Some(run) if (day - run[run.len() - 1]).num_days() <= 1 => run.push(day),
+            _ => runs.push(vec![day]),
+        }
+    }
+    days.iter().map(|day| {
+        let run = runs.iter().find(|r| r.contains(day)).expect("every day is in a run");
+        let (first, last) = (run[0], run[run.len() - 1]);
+        let length = (last - first).num_days();
+        let on_day = run.iter().filter(|d| *d == day).count();
+        // something added every day for weeks is not one event: then each busy day stands alone
+        let (year, folder) = if (1..=14).contains(&length) && run.len() >= 5 {
+            (first, format!("{} to {}", first.format("%Y-%m-%d"), last.format("%m-%d")))
+        } else if on_day >= 5 {
+            (*day, day.format("%Y-%m-%d").to_string())
+        } else {
+            (*day, day.format("%m %B").to_string())
+        };
+        Path::new(&year.format("%Y").to_string()).join(folder)
+    }).collect()
+}
+
+/// An event folder you already have that covers this day ("2026-10-04 to 10-07 Goa" too).
+fn existing_event(pictures: &Path, day: NaiveDate) -> Option<PathBuf> {
+    let year = day.format("%Y").to_string();
+    let date = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
+    entries(&pictures.join(&year))?.into_iter().filter(|e| e.dir && !e.link).find_map(|e| {
+        let first = date(e.name.get(..10)?)?;
+        let last = e.name.get(10..19).and_then(|rest| rest.strip_prefix(" to ")).and_then(|md| date(&format!("{year}-{md}"))).unwrap_or(first);
+        (first..=last).contains(&day).then(|| Path::new(&year).join(&e.name))
+    })
 }
 
 /// Re-aims the moves of loose files, and looks once inside the folders File Sutra made earlier.
@@ -919,6 +1005,7 @@ fn smart(items: &mut Vec<Item>, tidy: &[PathBuf], keep: &[PathBuf], linked: &Has
         }
     }
     items.append(&mut more);
+    let mut media = vec![];
     for it in items.iter_mut() {
         let path = Path::new(&it.path);
         if it.action == "trash" || it.action == "empty" || it.size == 0 || one_of(PARTIAL, &ext_of(path)) || linked.contains(&it.root) {
@@ -931,16 +1018,101 @@ fn smart(items: &mut Vec<Item>, tidy: &[PathBuf], keep: &[PathBuf], linked: &Has
         if !tidy.iter().any(|t| t == root) || !(loose || in_ours) {
             continue;
         }
-        let Some((to, by_name)) = belongs(path, it.size) else { continue };
+        let Some((to, by_name)) = belongs(path, it.size).or_else(|| leftovers(path, root, loose)) else { continue };
+        // photos and your own clips wait: their folder depends on what else was taken around then
+        let cat = category(path);
+        if (cat == "Photos" && to.ends_with("Pictures")) || (cat == "Videos" && (to.ends_with("Movies") || to.ends_with("Videos"))) {
+            // your clips sit with the photos of the same days, in one folder
+            let to = if cat == "Videos" { to.parent().map_or_else(|| to.clone(), |p| p.join("Pictures")) } else { to };
+            media.push((it.path.clone(), to, taken_on(path)));
+            continue;
+        }
         if path.parent() == Some(to.as_path()) {
             it.action = "stay".into();
             continue;
         }
         (it.action, it.to) = ("move".into(), text(&to));
-        if by_name {
+        // Desktop and Downloads are cleared even of a single file
+        if by_name || matches!(name_of(root).as_str(), "Desktop" | "Downloads") {
             named.insert(it.path.clone());
         }
     }
+    let mut folders = events(&media.iter().map(|m| m.2).collect::<Vec<_>>());
+    for (folder, (_, to, day)) in folders.iter_mut().zip(&media) {
+        if let Some(old) = existing_event(to, *day) {
+            *folder = old;
+        }
+    }
+    let places: HashMap<String, PathBuf> = media.into_iter().zip(folders).map(|((path, to, _), folder)| (path, to.join(folder))).collect();
+    for it in items.iter_mut() {
+        let Some(to) = places.get(&it.path) else { continue };
+        if Path::new(&it.path).parent() == Some(to.as_path()) {
+            it.action = "stay".into();
+        } else {
+            (it.action, it.to) = ("move".into(), text(to));
+            named.insert(it.path.clone());
+        }
+    }
+}
+
+// ---- look-alike photos: the idea of gpic (github.com/viktomas/gpic) ----
+
+/// 64 bits that stay nearly the same when a picture barely changes: is each dot brighter than the next?
+fn fingerprint(path: &Path) -> Option<u64> {
+    let mut picture = image::open(path).ok()?.to_rgba8();
+    // see-through parts count as white, as a saved copy without them would show
+    for p in picture.pixels_mut() {
+        let a = u32::from(p[3]);
+        p.0 = [0, 1, 2, 3].map(|c| ((u32::from(p[c]) * a + 255 * (255 - a)) / 255) as u8);
+    }
+    let small = image::imageops::grayscale(&image::imageops::resize(&picture, 9, 8, image::imageops::FilterType::Triangle));
+    let mut bits = 0;
+    for y in 0..8 {
+        for x in 0..8 {
+            bits = bits << 1 | u64::from(small.get_pixel(x, y)[0] > small.get_pixel(x + 1, y)[0]);
+        }
+    }
+    Some(bits)
+}
+
+/// Each photo joins the first one it looks like; only real groups are returned.
+fn alike(marks: &[u64]) -> Vec<Vec<usize>> {
+    let mut taken = vec![false; marks.len()];
+    let mut groups = vec![];
+    for a in 0..marks.len() {
+        if taken[a] {
+            continue;
+        }
+        let group: Vec<usize> = (a..marks.len()).filter(|&b| !taken[b] && (marks[a] ^ marks[b]).count_ones() <= 6).collect();
+        group.iter().for_each(|&b| taken[b] = true);
+        if group.len() > 1 {
+            groups.push(group);
+        }
+    }
+    groups
+}
+
+/// Photos in Pictures, Downloads and Desktop that look nearly the same, biggest first in each group.
+/// Reads only: nothing is ticked or removed here.
+pub fn similar_photos() -> Vec<Vec<Item>> {
+    let home = resolve(&home());
+    let keep = kept();
+    let found: Vec<Found> = ["Pictures", "Downloads", "Desktop"].iter()
+        .map(|n| home.join(n))
+        .filter(|p| p.is_dir() && !is_protected(p, &keep))
+        .flat_map(|p| walk(&p, true, &keep))
+        .filter(|f| one_of(&[".jpg", ".jpeg", ".png", ".webp"], &ext_of(&f.path)) && f.size > 0 && f.size < 60_000_000)
+        .filter(|f| !online_only(&f.path).unwrap_or(true))
+        .collect();
+    let marked: Vec<(&Found, u64)> = found.par_iter().filter_map(|f| Some((f, fingerprint(&f.path)?))).collect();
+    alike(&marked.iter().map(|m| m.1).collect::<Vec<_>>()).into_iter().map(|group| {
+        let mut items: Vec<Item> = group.iter().map(|&i| {
+            let f = marked[i].0;
+            item(&f.path, &f.root, f.size, "Photos", "stay", "")
+        }).collect();
+        items.sort_by_key(|i| std::cmp::Reverse(i.size));
+        items
+    }).collect()
 }
 
 // ---- search ----
@@ -1746,8 +1918,26 @@ mod smart_tests {
     use super::*;
 
     #[test]
+    fn look_alike_photos() {
+        assert_eq!(alike(&[0b1111, u64::MAX, 0b0111]), vec![vec![0, 2]]);
+        let file = std::env::temp_dir().join(format!("sutra-mark-{}.png", std::process::id()));
+        image::GrayImage::from_fn(90, 80, |x, _| image::Luma([(x * 2) as u8])).save(&file).unwrap();
+        assert_eq!(fingerprint(&file), Some(0), "each dot darker than the next");
+        fs::remove_file(file).unwrap();
+    }
+
+    #[test]
     fn names_that_decide_a_folder() {
-        assert_eq!(film_folder("Dark.S01E02.1080p.mkv", 1, "Films"), Path::new("Series").join("Dark"));
+        assert_eq!(film_folder("Dark.S01E02.1080p.mkv", 1, "Films"), Path::new("Series").join("Dark").join("Season 1"));
+        assert_eq!(film_folder("Carrie_(2026)_S01_Hindi_1080p_Web-DL.mkv", 1, "Films"), Path::new("Series").join("Carrie 2026").join("Season 1"));
+        assert_eq!(film_folder("Galaxy S24 test.mp4", 1, "Films"), PathBuf::new());
+        assert_eq!(film_folder("Dark Season 2 Episode 3.mkv", 1, "Films"), Path::new("Series").join("Dark").join("Season 2"));
+        let day = |d| NaiveDate::from_ymd_opt(2026, 10, d).unwrap();
+        let mut trip = vec![day(12); 4];
+        trip.extend([day(13), day(25)]);
+        let got = events(&trip);
+        assert_eq!(got[0], Path::new("2026").join("2026-10-12 to 10-13"));
+        assert_eq!(got[5], Path::new("2026").join("10 October"));
         assert_eq!(film_folder("Inception.2010.1080p.BluRay.mp4", 900_000_000, "Films"), PathBuf::from("Films"));
         assert_eq!(film_folder("clip 1920x1080.mp4", 1, "Films"), PathBuf::new());
         assert_eq!(film_folder("Third wave explained (2021) 480p.mp4", 40_000_000, "Films"), PathBuf::new());

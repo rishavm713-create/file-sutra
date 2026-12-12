@@ -110,6 +110,20 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
             open_access_settings()?;
             json!({})
         }
+        "/similar" => {
+            let _one = app.changing.lock().unwrap();
+            let groups = similar_photos();
+            // what is shown is added to the plan, so only these can be previewed or sent to the Trash
+            let mut items = app.items.lock().unwrap();
+            let shown: Vec<Vec<Value>> = groups.into_iter().map(|group| group.into_iter().map(|photo| {
+                let at = items.iter().position(|i| i.path == photo.path).unwrap_or_else(|| {
+                    items.push(photo.clone());
+                    items.len() - 1
+                });
+                json!({ "at": at, "item": photo })
+            }).collect()).collect();
+            json!({ "groups": shown })
+        }
         "/search" => {
             let word = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or("");
             let hits = search(word("q"), word("kind"), data.get("deep").and_then(Value::as_bool).unwrap_or(false));

@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 getrandom = "0.3"
+kamadak-exif = "0.6"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rayon = "1"
 same-file = "1"
 serde = { version = "1", features = ["derive"] }

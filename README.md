@@ -122,6 +122,8 @@ If File Sutra helped you, a ⭐ helps other people find it.
 
 ## Credits
 
+Similar-photo cleanup follows the idea of [gpic](https://github.com/viktomas/gpic) by viktomas (MIT).
+
 Inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter); the linked-web look takes cues from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian). The code is written separately, under the MIT licence.
 
 ---
@@ -130,3 +132,7 @@ Inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-ph
   A <a href="https://rishavm713-create.github.io/sutra-intelligence-site/">SUTRA INTELLIGENCE</a> product · Created by <a href="https://github.com/rishavm713-create">Rishav Mishra</a><br>
   <a href="https://rishavm713-create.github.io/">Portfolio</a> · <a href="https://rishavm713-create.github.io/token-zombie/">Token Zombie</a> · <a href="https://editsutra.github.io/">EditSutra</a>
 </p>
+
+## Credits
+
+Event folders for photos and videos follow [filecluster](https://github.com/izikeros/filecluster) by izikeros (MIT), rewritten in Rust.

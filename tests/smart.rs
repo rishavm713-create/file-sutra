@@ -30,15 +30,17 @@ fn files_go_to_their_right_home() {
         c.log_dir = Some(base.join("logs"));
         c.protected = Some(base.join("protected.json"));
     }
+    let today = chrono::Local::now();
+    let goa = home.join("Pictures").join(today.format("%Y").to_string()).join(today.format("%Y-%m-%d Goa").to_string());
+    fs::create_dir_all(&goa).unwrap();
+    put("Desktop/sea.jpg", "g");
     let scan = scan(None, false).unwrap();
     apply(&scan.items, &[], None, &[]).unwrap();
     for wanted in [
-        "Movies/Series/Dark/Dark.S01E02.1080p.mkv",
+        "Movies/Series/Dark/Season 1/Dark.S01E02.1080p.mkv",
         "Documents/Resumes/Rishav CV.pdf",
         "Documents/Books/Clean Code 2nd Edition.pdf",
         "Movies/Films/Inception.2010.1080p.mp4",
-        "Movies/clip.mp4",
-        "Pictures/beach.jpg",
         "Documents/My Trip/passport.pdf",
     ] {
         assert!(home.join(wanted).is_file(), "{wanted}");
@@ -48,6 +50,10 @@ fn files_go_to_their_right_home() {
     assert!(hits.len() == 1 && hits[0].name == "Rishav CV.pdf");
     assert!(search("series dark", "", false).len() == 1, "folder words count too");
     assert!(search("rishav cv", "Videos", false).is_empty());
+    // photos and own clips are filed by year and month
+    let month = chrono::Local::now().format("%Y/%m %B").to_string();
+    assert!(goa.join("clip.mp4").is_file() && !home.join("Pictures").join(&month).exists());
+    assert!(goa.join("beach.jpg").is_file() && goa.join("sea.jpg").is_file(), "joins the event you already have");
     let id = history().unwrap()[0].id.clone();
     undo(&id).unwrap();
     assert!(home.join("Downloads/PDFs/Rishav CV.pdf").is_file() && home.join("Desktop/beach.jpg").is_file());
@@ -59,7 +65,7 @@ fn files_go_to_their_right_home() {
     put("Desktop/hero_image.png", "x4");
     let again = filesutra::scan(None, false).unwrap();
     apply(&again.items, &[], None, &[]).unwrap();
-    assert!(home.join("Movies/Series/Show/Show.S01E02.en.srt").is_file(), "subtitle follows");
+    assert!(home.join("Movies/Series/Show/Season 1/Show.S01E02.en.srt").is_file(), "subtitle follows");
     assert!(home.join("Desktop/hero_image.png").is_file(), "a project stays whole");
     let new = names(None).unwrap();
     assert!(!new.iter().any(|n| n.name.contains("2023") || n.name.contains("Show") || n.name.contains("hero")), "{new:?}");
