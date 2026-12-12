@@ -6,6 +6,7 @@
   <a href="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-supported-111114" alt="macOS and Windows">
   <img src="https://img.shields.io/badge/local--first-no%20account-0071e3" alt="Local first, no account">
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/made%20with-Claude%20Code-d97757" alt="Made with Claude Code"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence"></a>
 </p>
 
@@ -127,7 +128,5 @@ The idea was inspired by [kairothq/claude-photo-sorter](https://github.com/kairo
 ---
 
 Website: https://rishavm713-create.github.io/file-sutra/
-
-Made with [Claude Code](https://claude.com/claude-code).
 
 A [SUTRA INTELLIGENCE](https://rishavm713-create.github.io/sutra-intelligence-site/) product · Created by [Rishav Mishra](https://github.com/rishavm713-create) · [Portfolio](https://rishavm713-create.github.io/) · [Token Zombie](https://rishavm713-create.github.io/token-zombie/) · [EditSutra](https://editsutra.github.io/)
