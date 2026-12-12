@@ -290,6 +290,7 @@ $("allnames").onclick = () => document.querySelectorAll("#names input").forEach(
 $("rename").onclick = run(async () => {
   const paths = [...document.querySelectorAll("#names input:checked")].map(b => b.value);
   if (!paths.length) return;
+  if (!confirm(`Rename ${paths.length} selected files using the previewed names?\\n\\nYou can use Undo afterwards.`)) return;
   const r = await post("/rename", { paths });
   $("status").textContent = `Renamed ${r.renamed} files.` + (r.failed.length ? ` ${r.failed.length} could not be renamed.` : "");
   await listNames();
