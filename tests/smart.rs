@@ -51,5 +51,24 @@ fn files_go_to_their_right_home() {
     let id = history().unwrap()[0].id.clone();
     undo(&id).unwrap();
     assert!(home.join("Downloads/PDFs/Rishav CV.pdf").is_file() && home.join("Desktop/beach.jpg").is_file());
+    // what the breaker found
+    put("Documents/Budget (2023).xlsx", "x1");
+    put("Downloads/Show.S01E02.mkv", "x2");
+    put("Downloads/Show.S01E02.en.srt", "x3");
+    put("Desktop/package.json", "{}");
+    put("Desktop/hero_image.png", "x4");
+    let again = filesutra::scan(None, false).unwrap();
+    apply(&again.items, &[], None, &[]).unwrap();
+    assert!(home.join("Movies/Series/Show/Show.S01E02.en.srt").is_file(), "subtitle follows");
+    assert!(home.join("Desktop/hero_image.png").is_file(), "a project stays whole");
+    let new = names(None).unwrap();
+    assert!(!new.iter().any(|n| n.name.contains("2023") || n.name.contains("Show") || n.name.contains("hero")), "{new:?}");
+    fs::rename(home.join("Movies/Series"), home.join("Movies/Elsewhere")).unwrap();
+    undo("").unwrap();
+    fs::rename(home.join("Movies/Elsewhere"), home.join("Movies/Series")).unwrap();
+    undo("").unwrap();
+    assert!(home.join("Downloads/Show.S01E02.mkv").is_file(), "undo remembered it");
+    fs::write(base.join("protected.json"), "{broken").unwrap();
+    assert!(filesutra::scan(None, false).unwrap().items.iter().all(|i| i.action != "move"), "a damaged list protects all");
     fs::remove_dir_all(base).unwrap();
 }

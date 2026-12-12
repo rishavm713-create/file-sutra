@@ -69,6 +69,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
+history.replaceState(null, "", "/"); // the key need not stay in the address
 // tells the app its window is still open
 setInterval(() => post("/ping").catch(() => {}), 20000);
 const post = async (path, body) => {

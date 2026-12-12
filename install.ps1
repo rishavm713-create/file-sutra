@@ -3,7 +3,8 @@ $ErrorActionPreference = "Stop"
 $dir = Join-Path $HOME "FileSutra"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $exe = Join-Path $dir "filesutra.exe"
-Invoke-WebRequest -UseBasicParsing https://github.com/rishavm713-create/file-sutra/releases/latest/download/filesutra-windows.exe -OutFile $exe
+Invoke-WebRequest -UseBasicParsing https://github.com/rishavm713-create/file-sutra/releases/latest/download/filesutra-windows.exe -OutFile "$exe.new"
+Move-Item -Force "$exe.new" $exe
 $icon = Join-Path $dir "icon.ico"
 Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/docs/icon.ico -OutFile $icon
 $quoted = $exe.Replace("'", "''")

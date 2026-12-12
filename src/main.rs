@@ -27,7 +27,9 @@ fn header(request: &Request, name: &'static str) -> String {
 
 fn send(request: Request, code: u16, body: Vec<u8>, kind: &str) {
     let kind = Header::from_bytes("Content-Type", kind).expect("plain ASCII header");
-    let _ = request.respond(Response::from_data(body).with_status_code(code).with_header(kind));
+    // no other page may put ours in a frame
+    let framed = Header::from_bytes("Content-Security-Policy", "frame-ancestors 'none'").expect("plain ASCII header");
+    let _ = request.respond(Response::from_data(body).with_status_code(code).with_header(kind).with_header(framed));
 }
 
 fn reply(request: Request, code: u16, body: &impl Serialize) {
@@ -157,7 +159,8 @@ fn handle(app: &App, mut request: Request) {
     match request.method() {
         Method::Get => {
             let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-            if local && path == "/" {
+            // only whoever can read the key file gets the page, and with it the token
+            if local && path == "/" && query == format!("k={}", app.token) {
                 let start = serde_json::to_string(&app.start).unwrap_or_default().replace('<', "\\u003c");
                 let page = PAGE.replace("__VERSION__", env!("CARGO_PKG_VERSION")).replace("__TOKEN__", &app.token).replace("__START__", &start);
                 return send(request, 200, page.into_bytes(), "text/html; charset=utf-8");
@@ -225,6 +228,8 @@ fn run(args: &[String]) -> Result<()> {
         config.log_dir = Some(data);
     }
     let url = format!("http://127.0.0.1:{PORT}");
+    let key = page_key()?;
+    let url = format!("{url}/?k={key}");
     let server = match Server::http(("127.0.0.1", PORT)) {
         Ok(server) => server,
         // opened a second time: show the window of the one already running
@@ -236,10 +241,8 @@ fn run(args: &[String]) -> Result<()> {
         }
         Err(e) => return Err(Error(format!("Cannot use port {PORT}: {e}"))),
     };
-    let mut secret = [0u8; 16];
-    getrandom::fill(&mut secret).map_err(|e| Error(e.to_string()))?;
     let app = Arc::new(App {
-        token: secret.iter().map(|b| format!("{b:02x}")).collect(),
+        token: key,
         start,
         items: Mutex::default(),
         suggested: Mutex::default(),

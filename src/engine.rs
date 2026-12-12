@@ -329,6 +329,39 @@ fn entries(dir: &Path) -> Option<Vec<Entry>> {
     Some(out)
 }
 
+// files that only mean something next to another with the same name: subtitles, photo edits, lyrics
+const COMPANIONS: &[&str] = &[".srt", ".sub", ".ass", ".vtt", ".idx", ".smi", ".xmp", ".aae", ".thm", ".lrc", ".nfo"];
+
+/// True when `side` is the companion of `main`: "Dark.mkv" with "Dark.srt" or "Dark.en.srt".
+fn goes_with(side: &Path, main: &Path) -> bool {
+    let (side_name, main_name) = (name_of(side).to_lowercase(), name_of(main).to_lowercase());
+    let (a, b) = (stem(&side_name), stem(&main_name));
+    one_of(COMPANIONS, &ext_of(side)) && !one_of(COMPANIONS, &ext_of(main)) && side.parent() == main.parent()
+        && (a == b || a.strip_prefix(b).is_some_and(|rest| rest.starts_with('.')))
+}
+
+/// Companions follow their file, wherever it goes or stays.
+fn keep_together(items: &mut [Item], named: &mut HashSet<String>) {
+    let mains: Vec<(PathBuf, String, String)> = items.iter()
+        .filter(|i| !one_of(COMPANIONS, &ext_of(Path::new(&i.path))))
+        .map(|i| (PathBuf::from(&i.path), i.action.clone(), i.to.clone()))
+        .collect();
+    for it in items.iter_mut() {
+        let side = PathBuf::from(&it.path);
+        if it.action == "trash" || !one_of(COMPANIONS, &ext_of(&side)) {
+            continue;
+        }
+        if let Some((_, action, to)) = mains.iter().find(|m| goes_with(&side, &m.0)) {
+            if action == "move" {
+                (it.action, it.to) = ("move".into(), to.clone());
+                named.insert(it.path.clone());
+            } else {
+                it.action = "stay".into();
+            }
+        }
+    }
+}
+
 fn is_project(entries: &[Entry]) -> bool {
     entries.iter().any(|e| {
         e.name == ".git" || one_of(PROJECT_FILES, &e.name) || one_of(PROJECT_EXTS, &suffix(&e.name).to_lowercase())
@@ -1036,7 +1069,12 @@ pub fn newer_version() -> Option<String> {
 
 /// Runs the installer again by itself: it closes the app, replaces it and opens the new one.
 pub fn update() -> Result<()> {
-    let raw = format!("https://raw.githubusercontent.com/{REPO}/main");
+    let Some(version) = newer_version() else { return fail("No newer version found.") };
+    if !version.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return fail("That version number looks wrong.");
+    }
+    // the released copy of the installer, not whatever is on the main branch today
+    let raw = format!("https://raw.githubusercontent.com/{REPO}/v{version}");
     let mut command = if WINDOWS {
         let mut c = std::process::Command::new("powershell");
         c.args(["-NoProfile", "-Command", &format!("Start-Sleep 1; Stop-Process -Name filesutra -ErrorAction SilentlyContinue; irm {raw}/install.ps1 | iex")]);
@@ -1049,6 +1087,28 @@ pub fn update() -> Result<()> {
     };
     command.spawn()?;
     Ok(())
+}
+
+/// The key that opens the page: made once, readable only by you.
+pub fn page_key() -> Result<String> {
+    let dir = home().join("FileSutra");
+    let file = dir.join("key");
+    if let Ok(old) = fs::read_to_string(&file) {
+        let old = old.trim();
+        if old.len() == 32 && old.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(old.to_string());
+        }
+    }
+    let mut secret = [0u8; 16];
+    getrandom::fill(&mut secret).map_err(|e| Error(e.to_string()))?;
+    let key: String = secret.iter().map(|b| format!("{b:02x}")).collect();
+    fs::create_dir_all(&dir)?;
+    let mut open = fs::OpenOptions::new();
+    open.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    io::Write::write_all(&mut open.open(&file)?, key.as_bytes())?;
+    Ok(key)
 }
 
 /// Quick Look on a Mac: a preview, the file is not opened for editing.
@@ -1100,7 +1160,7 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
     // moving media that a project file next to it links to would break the project
     let mut linked = HashSet::new();
     for t in &tidy {
-        if listing(t)?.iter().any(|p| one_of(PROJECT_EXTS, &ext_of(p))) {
+        if listing(t)?.iter().any(|p| one_of(PROJECT_EXTS, &ext_of(p))) || entries(t).is_some_and(|all| is_project(&all)) {
             linked.insert(text(t));
         }
     }
@@ -1143,6 +1203,7 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
             }
         }
     }
+    keep_together(&mut result.items, &mut named);
     // only Downloads and Desktop get anything ticked for removal without being asked
     let places: Vec<String> = tidy.iter().filter(|t| only.is_some() || matches!(name_of(t).as_str(), "Downloads" | "Desktop")).map(|t| text(t) + MAIN_SEPARATOR_STR).collect();
     tick_safe(&mut result.items, &places);
@@ -1423,7 +1484,12 @@ pub fn undo(entry: &str) -> Result<Undone> {
     let (mut left, mut gone) = (vec![], 0);
     for (src, dst) in log.iter().rev() {
         if !taken(Path::new(dst)) {
-            gone += 1; // the Trash was emptied: nothing left to put back
+            // the folder is still there, so the file itself was removed (say, the Trash was emptied)
+            if Path::new(dst).parent().is_some_and(Path::is_dir) {
+                gone += 1; // nothing left to put back
+            } else {
+                left.push((src, dst)); // a renamed folder or unplugged drive: try again later
+            }
             continue;
         }
         let back = || -> io::Result<()> {
@@ -1464,7 +1530,11 @@ pub fn undo(entry: &str) -> Result<Undone> {
 // ---- protected ----
 
 pub fn protected() -> Vec<String> {
-    fs::read_to_string(protected_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    match fs::read_to_string(protected_file()) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => vec![],
+        // unreadable or damaged: we cannot know what to leave alone, so leave everything
+        read => read.ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| vec![text(&resolve(&home())), VOLUMES.to_string()]),
+    }
 }
 
 fn is_protected(path: &Path, keep: &[PathBuf]) -> bool {
@@ -1486,7 +1556,9 @@ pub fn set_protected(paths: &[String]) -> Result<Vec<String>> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(file, serde_json::to_string(&clean)?)?;
+    let new = file.with_extension("new");
+    fs::write(&new, serde_json::to_string(&clean)?)?;
+    fs::rename(new, file)?;
     Ok(protected())
 }
 
@@ -1518,7 +1590,8 @@ fn drop_copy_mark(s: &str) -> Option<&str> {
     let digit = |c: char| c.is_ascii_digit();
     if let Some(inner) = s.strip_suffix(')') {
         let before = inner.trim_end_matches(digit);
-        if before.len() < inner.len() {
+        // "(2)" is a copy mark, "(2024)" is a year
+        if before.len() < inner.len() && inner.len() - before.len() <= 2 {
             return before.strip_suffix('(').map(str::trim_end);
         }
     }
@@ -1592,10 +1665,15 @@ pub fn names(only: Option<&Path>) -> Result<Vec<Suggestion>> {
         for folder in folders {
             let found = listing(&folder)?;
             // renaming media that a project file links to would break the project
-            if found.iter().any(|p| one_of(PROJECT_EXTS, &ext_of(p))) || is_protected(&folder, &keep) {
+            if found.iter().any(|p| one_of(PROJECT_EXTS, &ext_of(p))) || entries(&folder).is_some_and(|all| is_project(&all)) || is_protected(&folder, &keep) {
                 continue;
             }
-            for p in found {
+            for p in &found {
+                // renaming one of a pair would part them
+                if found.iter().any(|o| goes_with(p, o) || goes_with(o, p)) {
+                    continue;
+                }
+                let p = p.clone();
                 let name = name_of(&p);
                 if p.to_str().is_none() || name.starts_with('.') || is_protected(&p, &keep) {
                     continue;

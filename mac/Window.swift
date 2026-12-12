@@ -6,7 +6,12 @@ import WebKit
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
     var window: NSWindow!
     var web: WKWebView!
-    let page = URLRequest(url: URL(string: "http://127.0.0.1:8770")!)
+    // the engine writes the key; without it the page stays shut
+    var page: URLRequest {
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("FileSutra/key")
+        let key = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return URLRequest(url: URL(string: "http://127.0.0.1:8770/?k=\(key.filter { $0.isHexDigit })")!)
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let engine = Process()
