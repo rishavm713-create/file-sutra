@@ -1,3 +1,4 @@
+import os
 import tempfile
 from pathlib import Path
 import sorter
@@ -118,6 +119,18 @@ assert set(hints) == {"IMG_20240101_1234.JPG", "my_report (1).pdf"}
 assert sorter.rename(list(hints.values()), [hints["my_report (1).pdf"]["path"]])["renamed"] == 1
 assert (tidy / "my report.pdf").exists() and (tidy / "IMG_20240101_1234.JPG").exists()
 assert sorter.undo()["restored"] == 1 and (tidy / "my_report (1).pdf").exists()
+
+# audit fixes: a kept copy is never ticked, secrets are never listed, model caches stay unticked
+box2 = Path(tempfile.mkdtemp()).resolve()
+for n in ("app.dmg", "app copy.dmg", "passwords.txt", "Holiday.JPG"):
+    (box2 / n).write_text("same" if n.endswith("dmg") else n)
+got = {Path(i["path"]).name: i for i in sorter.auto(box2)["items"]}
+assert not got["app.dmg"]["tick"] and got["app copy.dmg"]["tick"] and "passwords.txt" not in got
+(box2 / "c").mkdir()
+(box2 / "c" / "w.gguf").write_text("m")
+assert sorter.holds_keepsakes(box2 / "c")
+assert sorter.rename(sorter.names(box2), [str(box2 / "Holiday.JPG")])["renamed"] == 1
+assert "Holiday.jpg" in os.listdir(box2) and sorter.undo()["restored"] == 1 and "Holiday.JPG" in os.listdir(box2)
 
 # Claude storage: only old chats and caches are offered, and removal can be undone
 import os, time

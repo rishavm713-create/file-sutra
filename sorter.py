@@ -59,7 +59,11 @@ DATALESS = 0x40000000  # macOS flag: the file is only in the cloud, reading it w
 DATALESS_WIN = 0x400000 | 0x1000  # the same for OneDrive on Windows
 KEEP = {"desktop.ini", "thumbs.db"}
 # passwords, certificates and wallets: never listed, moved or removed
-IMPORTANT = {".kdbx", ".pem", ".p12", ".pfx", ".keychain", ".keychain-db", ".wallet", ".gpg", ".asc", ".ppk"}
+IMPORTANT = {".kdbx", ".pem", ".p12", ".pfx", ".keychain", ".keychain-db", ".wallet", ".gpg", ".asc", ".ppk", ".ovpn", ".env"}
+SECRET_NAME = re.compile(r"password|passwd|credential|secret|recovery|backup.?codes|id_rsa|id_ed25519|service.?account|licen[cs]e.?key", re.I)
+# caches that hold things that are slow or impossible to get back are never ticked
+MODEL_EXTS = {".gguf", ".safetensors", ".pt", ".pth", ".ckpt", ".onnx", ".mlmodel", ".tflite"}
+MODEL_NAME = re.compile(r"huggingface|ollama|torch|whisper|model|pypoetry|virtualenv|lm.?studio|comfy|diffus|llama", re.I)
 SHORTCUTS = {".lnk", ".url"}
 SKIP_DIRS = {"$recycle.bin", "system volume information", "windows", "program files",
              "program files (x86)", "programdata", "appdata", TRASH_NAME.lower()}
@@ -146,7 +150,7 @@ def walk(root, deep, keep=()):
                    and not (folder == system and d == "Library")]
         for n in sorted(names):
             p = folder / n
-            if (not n.startswith(".") and n.lower() not in KEEP and p.suffix.lower() not in SHORTCUTS | IMPORTANT
+            if (not n.startswith(".") and n.lower() not in KEEP and not SECRET_NAME.search(n) and p.suffix.lower() not in SHORTCUTS | IMPORTANT
                     and p.is_file() and not p.is_symlink() and not is_protected(p, keep)):
                 yield p
 
@@ -355,15 +359,47 @@ def auto(only=None):
             by_path[item["path"]] = item
         elif item["action"] != "stay":
             known.update(action=item["action"], to=item["to"], note=known["note"] or item["note"])
-    places = [str(t) + os.sep for t in tidy]
-    for item in by_path.values():
-        here = item["path"].startswith(tuple(places)) if places else False
-        item["tick"] = (item["cat"] in ("App caches", "Caches")
-                        or here and item["action"] in ("trash", "empty")
-                        or here and item["note"] in ("Unfinished download", "Old installer", "Empty file"))
+    tick_safe(list(by_path.values()), tuple(str(t) + os.sep for t in tidy))
     result["items"] = list(by_path.values())
     result["scanned"] = max(result["scanned"], len(result["items"]))
     return result
+
+
+def holds_keepsakes(path):
+    """True for a cache with AI models or a Python environment inside."""
+    if MODEL_NAME.search(path.name):
+        return True
+    for _, _, files in os.walk(path):
+        if any(f == "pyvenv.cfg" or os.path.splitext(f)[1].lower() in MODEL_EXTS for f in files):
+            return True
+    return False
+
+
+def tick_safe(items, places):
+    """Mark what is clearly safe. A kept copy, anything beside a project and model caches stay unticked."""
+    keepers = {i["note"].split("Keeping ", 1)[1] for i in items if "Keeping " in i["note"]}
+    projects = {}
+    for item in items:
+        path = Path(item["path"])
+        if item["path"] in keepers:
+            # two scans can each pick the other copy: the kept one is never removed
+            item["action"] = "stay" if item["action"] == "trash" else item["action"]
+            item["tick"] = False
+        elif item["cat"] in ("App caches", "Caches"):
+            item["tick"] = not holds_keepsakes(path)
+            if not item["tick"]:
+                item["note"] = "Holds downloaded models or environments. Slow to get back"
+        else:
+            folder = path.parent
+            if folder not in projects:
+                try:
+                    projects[folder] = any(p.suffix.lower() in PROJECT_EXTS for p in folder.iterdir())
+                except OSError:
+                    projects[folder] = True
+            here = item["path"].startswith(places) if places else False
+            item["tick"] = not projects[folder] and here and (
+                item["action"] in ("trash", "empty")
+                or item["note"] in ("Unfinished download", "Old installer", "Empty file"))
 
 
 def free_name(target):
@@ -390,12 +426,20 @@ def trash_for(path):
 
 
 def journal_lines(path):
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    out = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass  # a half-written last line must not lose the rest
+    return out
 
 
 def move(src, dst_dir, journal, name=""):
     dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = free_name(dst_dir / (name or src.name))
+    # a change of capitals only is the same file to the disk, so it needs no new number
+    same = name and name.lower() == src.name.lower() and src.parent == dst_dir
+    dst = dst_dir / name if same else free_name(dst_dir / (name or src.name))
     shutil.move(str(src), str(dst))
     # appended after every file, so Undo still works if a later move fails
     with journal.open("a", encoding="utf-8") as f:
@@ -497,10 +541,10 @@ def history():
     if not HISTORY.is_dir():
         return []
     out = []
-    for journal in sorted(HISTORY.glob("*.jsonl"), key=lambda p: int(p.stem.split("-")[2]), reverse=True):
+    for journal in sorted(HISTORY.glob("*.jsonl"), key=lambda p: p.stem.split("-")[-1].zfill(24), reverse=True):
         moves = journal_lines(journal)
         if moves:
-            day, clock = journal.stem.split("-")[:2]
+            day, clock = (journal.stem.split("-") + ["", ""])[:2]
             out.append({"id": journal.stem, "count": len(moves), "folder": str(Path(moves[0][0]).parent),
                         "when": f"{day[:4]}-{day[4:6]}-{day[6:]} {clock[:2]}:{clock[2:4]}"})
     return out
@@ -513,11 +557,14 @@ def undo(entry=""):
     if entry not in past:
         raise ValueError("Nothing to undo.")
     journal = HISTORY / f"{entry}.jsonl"
-    log, left = journal_lines(journal), []
+    log, left, gone = journal_lines(journal), [], 0
     for src, dst in reversed(log):
         src, dst = Path(src), Path(dst)
+        if not os.path.lexists(dst):
+            gone += 1  # the Trash was emptied: nothing left to put back
+            continue
         try:
-            if src.exists():
+            if src.exists() and not (dst.parent == src.parent and src.samefile(dst)):
                 raise OSError("a new file has that name")
             src.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(dst), str(src))
@@ -531,7 +578,7 @@ def undo(entry=""):
         journal.write_text("".join(json.dumps(m) + "\n" for m in left[::-1]), encoding="utf-8")
     else:
         journal.unlink()
-    return {"restored": len(log) - len(left), "left": len(left)}
+    return {"restored": len(log) - len(left) - gone, "left": len(left) + gone}
 
 
 def protected():
