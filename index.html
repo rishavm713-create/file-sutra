@@ -42,11 +42,13 @@
   .hit .see { color: #0071e3; font-size: 13px; }
   .hit:hover { background: #f0f0f3; }
   .hit small { display: block; color: #86868b; }
+  #update { position: fixed; top: 10px; right: 14px; z-index: 5; font: inherit; font-size: 12px; padding: 3px 10px; border: 0; border-radius: 99px; background: none; color: #86868b; opacity: 1; }
+  #update:not(:disabled) { background: #0071e3; color: #fff; cursor: pointer; }
 </style>
 <main class="empty" id="main">
   <h1 id="title">File Sutra</h1>
   <p id="status" role="status">One scan of your storage. System files are never touched.</p>
-  <p id="newer" hidden><span></span> <button id="update">Update</button></p>
+  <button id="update" disabled>v__VERSION__</button>
   <div id="access" hidden>
     <p><b>Allow once: Full Disk Access.</b><br>One switch covers your folders, external drives and Claude storage, so you are not asked again and again.</p>
     <p><button id="allow">Open the switch</button> <button id="skip" class="link">Continue without it</button></p>
@@ -383,8 +385,9 @@ async function start() {
 let waitingAccess;
 post("/newer").then(({ version }) => {
   if (!version) return;
-  $("newer").querySelector("span").textContent = `Version ${version} is ready.`;
-  $("newer").hidden = false;
+  $("update").textContent = "Update";
+  $("update").title = `Version ${version} is ready`;
+  $("update").disabled = false;
 }).catch(() => {});
 $("update").onclick = run(async () => {
   $("update").disabled = true;

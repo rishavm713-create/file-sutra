@@ -159,7 +159,7 @@ fn handle(app: &App, mut request: Request) {
             let (path, query) = url.split_once('?').unwrap_or((&url, ""));
             if local && path == "/" {
                 let start = serde_json::to_string(&app.start).unwrap_or_default().replace('<', "\\u003c");
-                let page = PAGE.replace("__TOKEN__", &app.token).replace("__START__", &start);
+                let page = PAGE.replace("__VERSION__", env!("CARGO_PKG_VERSION")).replace("__TOKEN__", &app.token).replace("__START__", &start);
                 return send(request, 200, page.into_bytes(), "text/html; charset=utf-8");
             }
             if local && path == "/thumb" {
