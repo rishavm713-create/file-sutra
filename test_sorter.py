@@ -173,3 +173,11 @@ for bad in (home / "Library", mine.parent):
     except ValueError:
         pass
 print("PASS")
+
+
+# UI safety regression: opening the app may scan, but must never move or preselect files.
+ui = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+scan_ui = ui.split('$("scan").onclick = run(async () => {', 1)[1].split('});\n\n$("sort").onclick', 1)[0]
+assert 'post("/sort"' not in scan_ui, "the first-run scan must not execute file operations"
+assert 'const box = check(f, false);' in ui, "file operations must start with no files selected"
+assert '$("organize").onclick' in ui, "organising must have a separate explicit action"
