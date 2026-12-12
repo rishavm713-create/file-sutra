@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" alt="File Sutra logo" width="160">
+  <img src="docs/icon.png?v=3" alt="File Sutra logo" width="160">
 </p>
 
 <p align="center">
