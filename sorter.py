@@ -210,6 +210,53 @@ def plan(roots, deep=False):
     return items
 
 
+def size_of(path):
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for folder, _, names in os.walk(path):
+        for n in names:
+            try:
+                total += os.lstat(os.path.join(folder, n)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def claude_storage(days=30):
+    """Space used by Claude on this computer. Lists only; memory, settings and skills are never offered."""
+    home = Path.home()
+    app = (Path(os.environ.get("APPDATA", home / "AppData/Roaming")) if WINDOWS
+           else home / "Library/Application Support") / "Claude"
+    items = []
+
+    def add(path, cat, note, action="stay"):
+        try:
+            size = size_of(path)
+        except OSError:
+            return
+        if size:
+            items.append({"path": str(path), "root": str(path.parent), "name": path.name, "size": size,
+                          "cat": cat, "action": action, "to": "", "note": note})
+
+    old = time.time() - days * 86400
+    for chat in (home / ".claude" / "projects").glob("*/*.jsonl"):
+        # a chat is its log plus a folder of the same name
+        extra = chat.with_suffix("")
+        try:
+            if chat.stat().st_mtime > old:
+                continue
+        except OSError:
+            continue
+        for p in [chat] + ([extra] if extra.is_dir() else []):
+            add(p, "Old chats", f"Chat older than {days} days. It cannot be resumed once removed")
+    for name in ("Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"):
+        add(app / name, "Caches", "Cache, rebuilt by itself. Quit Claude first")
+    add(home / ".claude" / "debug", "Caches", "Old error logs")
+    add(app / "vm_bundles", "Claude's computer", "Shown for information. Claude needs it", "info")
+    return items
+
+
 def free_name(target):
     n, candidate = 2, target
     while candidate.exists():
@@ -249,11 +296,11 @@ def apply(items, extra_trash=(), trash_dir=None):
     ticked = set(extra_trash)
     for item in items:
         src = Path(item["path"])
-        binned = item["action"] == "trash" or item["path"] in ticked
+        binned = item["action"] == "trash" or (item["path"] in ticked and item["action"] != "info")
         if not binned and item["action"] != "move":
             continue
         try:
-            if src.stat().st_size != item["size"]:
+            if src.is_file() and src.stat().st_size != item["size"]:
                 raise OSError("it changed after the scan")
             move(src, (trash_dir or trash_for(src)) if binned else Path(item["to"]), log)
         except OSError as e:
@@ -335,6 +382,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not roots:
                     raise ValueError("Pick at least one folder or drive.")
                 Handler.items = plan(roots, bool(data.get("deep")))
+                return self.reply(200, {"items": Handler.items})
+            if self.path == "/claude":
+                Handler.items = claude_storage()
                 return self.reply(200, {"items": Handler.items})
             if self.path == "/sort":
                 result, Handler.items = apply(Handler.items, data.get("trash", [])), []

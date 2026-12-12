@@ -38,6 +38,25 @@ for bad in (Path.home(), Path.home() / "Library", Path.home() / "AppData", folde
     except ValueError:
         pass
 
+# Claude storage: only old chats and caches are offered, and removal can be undone
+import os, time
+fake = Path(tempfile.mkdtemp()).resolve()
+real = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "APPDATA")}
+os.environ.update(HOME=str(fake), USERPROFILE=str(fake), APPDATA=str(fake / "AppData"))
+chats = fake / ".claude" / "projects" / "p"
+(chats / "old" / "tool").mkdir(parents=True)
+(chats / "memory").mkdir()
+for f in (chats / "old.jsonl", chats / "old" / "tool" / "out.txt", chats / "new.jsonl", chats / "memory" / "MEMORY.md"):
+    f.write_text("data")
+os.utime(chats / "old.jsonl", (time.time() - 90 * 86400,) * 2)
+found = sorter.claude_storage()
+assert sorted(Path(i["path"]).name for i in found) == ["old", "old.jsonl"]
+done = sorter.apply(found, [i["path"] for i in found], trash)
+assert done["moved"] == 2 and not done["failed"] and (chats / "new.jsonl").exists()
+assert sorter.undo()["left"] == 0 and (chats / "old" / "tool" / "out.txt").exists()
+for k, v in real.items():
+    os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+
 # Google Drive on a Mac, in a pretend home folder
 import os
 home = Path(tempfile.mkdtemp()).resolve()

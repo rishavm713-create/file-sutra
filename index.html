@@ -34,6 +34,7 @@
     <button id="scan">Show me the plan</button>
     <button id="sort" class="main" disabled>Yes, do this</button>
     <button id="undo">Undo last sort</button>
+    <button id="claude">Check Claude storage</button>
   </div>
   <div id="warn"></div>
   <div id="status" role="status">The plan only reads your files. Nothing moves until you say yes.</div>
@@ -47,7 +48,7 @@
   <h2>Copies that go to the Trash</h2><div class="list" id="copies"></div>
   <h2>Where each file goes</h2><div class="list" id="moves"></div>
   <h2>Biggest files and installers</h2>
-  <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick unfinished, empty and installers</button></p><div class="list" id="big"></div>
+  <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick all suggested</button></p><div class="list" id="big"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -94,8 +95,9 @@ function show() {
   fill("big", big.map(f => {
     const box = document.createElement("input");
     box.type = "checkbox";
+    box.disabled = f.action === "info";
     box.value = f.path;
-    box.dataset.junk = f.note ? "1" : "";
+    box.dataset.junk = f.note && f.action !== "info" ? "1" : "";
     box.onchange = count;
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
   }), "Nothing here.");
@@ -134,9 +136,9 @@ function build() {
     const ext = f.name.includes(".") ? f.name.split(".").pop().slice(0, 4).toUpperCase() : "FILE";
     const d = { hub, f, a: i * 2.39996, r: Math.sqrt((i + .5) / shown.length), pic: tile(hub.color, ext), go: null };
     if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
-      const img = new Image();
-      img.onload = () => d.pic = tile(hub.color, ext, img);
-      img.src = `/thumb?i=${i}&t=__TOKEN__`;
+      // decode straight to a small size, so big photos do not fill the memory
+      fetch(`/thumb?i=${i}&t=__TOKEN__`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 96 }))
+        .then(img => d.pic = tile(hub.color, ext, img)).catch(() => {});
     }
     return d;
   });
@@ -208,6 +210,14 @@ async function scan() {
 }
 
 $("scan").onclick = run(scan);
+$("claude").onclick = run(async () => {
+  $("status").textContent = "Measuring Claude storage…";
+  items = (await post("/claude")).items;
+  $("title").textContent = "Claude storage";
+  show();
+  $("sort").disabled = !items.length;
+  $("status").textContent = `${mb(items.reduce((n, f) => n + f.size, 0))} listed. Tick what to remove in the list at the bottom, then press Yes.`;
+});
 $("junk").onclick = () => { document.querySelectorAll("#big input[data-junk='1']").forEach(b => b.checked = true); count(); };
 $("sort").onclick = run(async () => {
   const trash = ticked(), n = trashed();

@@ -47,6 +47,15 @@ Space comes back only after you empty the Trash (with the drive still connected)
 - **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
   and sort that. Your online library is not changed.
 
+## Claude storage
+
+**Check Claude storage** shows the space Claude uses on your computer: chat logs older than 30 days
+and caches. Nothing is ticked for you. Removing a chat means you cannot resume it. Memory, settings
+and skills are never listed. Storage on claude.ai itself is not touched.
+
+Speed: planning 20,000 small files took about 1.5 seconds on an Apple silicon Mac. USB drives and
+big videos are slower, because the drive has to be read.
+
 ## Limits
 
 - Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.
