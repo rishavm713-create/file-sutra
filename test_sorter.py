@@ -103,6 +103,11 @@ assert got["photo.jpg"]["action"] == "move"
 (box / "edit.prproj").write_text("p")
 assert not any(i["action"] == "move" for i in sorter.auto(box)["items"])
 
+(box / "edit.prproj").unlink()
+before_report = sorted(p.name for p in box.iterdir())
+told = sorter.report(str(box))
+assert told["would_organise"] and told["safe_to_delete"] and sorted(p.name for p in box.iterdir()) == before_report
+
 # Claude storage: only old chats and caches are offered, and removal can be undone
 import os, time
 fake = Path(tempfile.mkdtemp()).resolve()

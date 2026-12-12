@@ -27,6 +27,18 @@ irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.
 
 You need [Python 3](https://www.python.org/downloads/). Nothing else is installed.
 
+## Use it with a coding agent
+
+Works with **Claude Code, OpenAI Codex, ChatGPT agents that can run commands, Cursor and Gemini CLI**.
+Paste this into your agent:
+
+```text
+Clone https://github.com/rishavm713-create/file-sutra, read AGENTS.md, run `python3 sorter.py --report`,
+and tell me what is safe to delete. Do not move or delete anything.
+```
+
+The report holds your file names, which your agent sends to its AI provider. The app itself uploads nothing.
+
 ## What it does
 
 | | |
@@ -60,6 +72,18 @@ adds about a minute. Slow USB sticks and hard disks take longer.
 - NTFS (Windows format) drives are read-only on a Mac.
 - Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.
 - Google Photos: download with [Google Takeout](https://takeout.google.com) first; your online library is not changed.
+
+## FAQ
+
+**Is File Sutra a free Mac cleaner?** Yes. It is a free, open-source disk cleaner and file organizer for macOS and Windows.
+
+**How do I organise my Downloads folder automatically?** Open File Sutra. It sorts loose files into folders by type, inside Downloads.
+
+**Does it find duplicate files?** Yes, byte-for-byte copies only (same size, then SHA-256).
+
+**Can it clean a pendrive or external SSD?** Yes. Connected drives are scanned too.
+
+**Can it undo?** Yes, until you empty the Trash.
 
 ## Credits
 

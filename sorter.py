@@ -3,7 +3,7 @@
 
 Nothing leaves the computer. Files are never deleted: only the files you tick go to the Trash,
 every move is written to a log on the Desktop, and any past sort can be undone.
-Usage: python3 sorter.py [--demo] [--no-open]
+Usage: python3 sorter.py [--demo] [--no-open] | --report [folder]  (report: JSON, changes nothing)
 """
 import hashlib
 import json
@@ -617,8 +617,22 @@ def demo_folder():
     return folder
 
 
+def report(folder=""):
+    """What a scan found, as plain data for scripts and coding agents. Changes nothing."""
+    result = auto(check_folder(folder) if folder else None)
+    items = result["items"]
+    safe = sorted((i for i in items if i["tick"]), key=lambda i: -i["size"])
+    return {"files_checked": result["scanned"], "safe_to_delete_bytes": sum(i["size"] for i in safe),
+            "safe_to_delete": [{k: i[k] for k in ("path", "size", "note", "cat")} for i in safe[:100]],
+            "would_organise": sum(i["action"] == "move" for i in items)}
+
+
 def main():
     global LOG_DIR, HISTORY, PROTECTED
+    if "--report" in sys.argv:
+        rest = sys.argv[sys.argv.index("--report") + 1:]
+        print(json.dumps(report(rest[0] if rest else ""), indent=2))
+        return
     if "--demo" in sys.argv:
         Handler.start = [str(demo_folder())]
         LOG_DIR = Path(tempfile.mkdtemp(prefix="sorter-demo-data-"))
