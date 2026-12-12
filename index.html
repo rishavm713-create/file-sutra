@@ -92,7 +92,7 @@ function show() {
   const rest = items.filter(f => !isSafe(f) && f.action !== "move").sort(bySize).slice(0, 100);
   const moves = items.filter(f => f.action === "move");
   const line = f => {
-    const box = check(f, f.action === "move" ? false : f.tick);
+    const box = check(f, false);
     box.disabled = f.action === "info";
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
   };
