@@ -96,6 +96,12 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
         }
         // only the installed app asks: a terminal copy uses the terminal's own access
         "/access" => json!({ "ok": !std::env::args().any(|a| a == "--app") || full_access() }),
+        "/newer" => json!({ "version": newer_version() }),
+        "/update" => {
+            let _one = app.changing.lock().unwrap(); // never in the middle of moving files
+            update()?;
+            json!({})
+        }
         "/allow" => {
             open_access_settings()?;
             json!({})

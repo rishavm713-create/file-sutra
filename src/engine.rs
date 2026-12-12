@@ -1019,6 +1019,35 @@ pub fn open_access_settings() -> Result<()> {
     Ok(())
 }
 
+const REPO: &str = "rishavm713-create/file-sutra";
+
+/// The newer version published on GitHub, if there is one. Sends nothing about you.
+pub fn newer_version() -> Option<String> {
+    let out = std::process::Command::new("curl")
+        .args(["-fsSL", "-m", "10", &format!("https://api.github.com/repos/{REPO}/releases/latest")])
+        .output().ok()?;
+    let tag = serde_json::from_slice::<Value>(&out.stdout).ok()?.get("tag_name")?.as_str()?.trim_start_matches('v').to_string();
+    let parts = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).collect::<Vec<u32>>();
+    (parts(&tag) > parts(env!("CARGO_PKG_VERSION"))).then_some(tag)
+}
+
+/// Runs the installer again by itself: it closes the app, replaces it and opens the new one.
+pub fn update() -> Result<()> {
+    let raw = format!("https://raw.githubusercontent.com/{REPO}/main");
+    let mut command = if WINDOWS {
+        let mut c = std::process::Command::new("powershell");
+        c.args(["-NoProfile", "-Command", &format!("Start-Sleep 1; Stop-Process -Name filesutra -ErrorAction SilentlyContinue; irm {raw}/install.ps1 | iex")]);
+        c
+    } else {
+        // [S] keeps pkill from matching this very command
+        let mut c = std::process::Command::new("sh");
+        c.arg("-c").arg(format!("f=$(mktemp) && curl -fsSL {raw}/install.sh -o \"$f\" && {{ sleep 1; pkill -f 'Contents/MacO[S]/(File Sutra|filesutra)'; bash \"$f\"; }}"));
+        c
+    };
+    command.spawn()?;
+    Ok(())
+}
+
 /// Quick Look on a Mac: a preview, the file is not opened for editing.
 pub fn preview(path: &str) -> Result<()> {
     if cfg!(target_os = "macos") {

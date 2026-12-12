@@ -54,6 +54,8 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 
 ## New in 1.5: it knows where things belong
 
+When a newer version is out, the app shows an **Update** button.
+
 On a Mac, the first screen asks for **Full Disk Access** once. That one switch covers your folders, external drives and Claude storage.
 
 - **Series and films** get their own folders inside Movies or Videos (`S01E02` names; large 1080p files).
