@@ -15,9 +15,8 @@ Thanks for helping improve File Sutra. Contributions of code, documentation, tes
 File Sutra handles personal files. Safety is a product requirement, not an optional enhancement.
 
 - Read-only scanning must not modify files.
-- Never delete, move, rename or overwrite user data without explicit user action.
+- Never delete or overwrite user data. Trash and rename need the user to confirm; organising by type may run by itself and must be undoable.
 - Show a clear preview of the exact paths and operations before execution.
-- Require explicit approval for each proposed file operation.
 - Destructive actions must have a separate confirmation.
 - Preserve an operation log and provide recovery where technically possible.
 - Treat symlinks, cloud placeholders, application bundles, project folders and unknown file types conservatively.
@@ -28,7 +27,7 @@ File Sutra handles personal files. Safety is a product requirement, not an optio
 Run:
 
 ```bash
-python3 test_sorter.py
+cargo test
 ```
 
 The CI workflow runs the test suite on macOS and Windows. If you change platform-specific behaviour, describe what you tested and on which operating system.

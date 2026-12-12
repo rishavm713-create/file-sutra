@@ -37,9 +37,10 @@ Files accumulate across Downloads, Desktop, external drives and developer workfl
 
 ## Installation
 
-### macOS
+One command installs File Sutra as a normal app: in Applications on a Mac, in the Start menu on Windows.
+No Terminal after that, no Python, no AI agent, no account.
 
-Requires Python 3.
+### macOS
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash
@@ -47,13 +48,9 @@ curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/i
 
 ### Windows
 
-Requires Python 3.
-
 ```powershell
 irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex
 ```
-
-For manual installation, download the repository and run `python sorter.py`.
 
 ## What it does
 
@@ -65,14 +62,17 @@ For manual installation, download the repository and run `python sorter.py`.
 | External storage | Can scan supported connected drives. |
 | Project protection | Recognises common project markers and bundled folders to avoid splitting them. |
 | Recovery | Maintains operation history and supports undo for supported actions. |
-| Agent workflow | `python3 sorter.py --report` prints a read-only JSON report. |
+| Agent workflow | `filesutra --report` prints a read-only JSON report. |
 
 ## Use with Claude Code, Codex or another coding agent
 
 Run the report yourself:
 
 ```bash
-python3 sorter.py --report
+# Mac
+~/Applications/"File Sutra.app"/Contents/MacOS/filesutra --report
+# Windows
+& "$HOME\\FileSutra\\filesutra.exe" --report
 ```
 
 You can then choose whether to share the report with an AI coding agent. The report can contain file names and paths, so review it before sharing. File Sutra itself does not upload the report to an AI provider.
@@ -89,22 +89,22 @@ Wait for my explicit approval before proposing any operation.
 
 File operations can have consequences. Read these notes before running the interactive application.
 
-- **Read-only first run:** launching the interactive application scans and previews suggested actions without changing files.
-- File moves, renames and cleanup require deliberate selection and confirmation. Trash/cleanup is a separate action. Operation history and Undo help recover recorded changes, but are not a substitute for a backup.
+- **Organises by itself:** opening the app sorts loose files in Downloads and Desktop into type folders inside them. Undo puts them back.
+- Nothing goes to the Trash and nothing is renamed without your confirmation. Undo is not a substitute for a backup.
 - Moving files referenced by another application can break links. Keep media and assets together with their project files.
 - System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.
 - Cloud-synced folders may sync file changes to other devices.
 - Windows file logic is covered by CI; the Windows interface has not had the same level of hands-on validation as macOS.
 - File Sutra is not a backup product. Keep independent backups of important data.
 
-Do not run unattended cleanup. Review every proposed source and destination and approve only the files you intend to change.
+Review the list before you confirm a clean-up.
 
 ## Development
 
 Run the test suite:
 
 ```bash
-python3 test_sorter.py
+cargo test
 ```
 
 The GitHub Actions workflow runs the file-logic tests on macOS and Windows.
@@ -123,3 +123,11 @@ If File Sutra is useful, consider starring the repository. Stars help other peop
 ## Credits
 
 The idea was inspired by [kairothq/claude-photo-sorter](https://github.com/kairothq/claude-photo-sorter). The connected visual direction takes inspiration from graph-based knowledge interfaces such as [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian). File Sutra's code is written separately and is MIT-licensed.
+
+---
+
+Website: https://rishavm713-create.github.io/file-sutra/
+
+Made with [Claude Code](https://claude.com/claude-code).
+
+A [SUTRA INTELLIGENCE](https://rishavm713-create.github.io/sutra-intelligence-site/) product · Created by [Rishav Mishra](https://github.com/rishavm713-create) · [Portfolio](https://rishavm713-create.github.io/) · [Token Zombie](https://rishavm713-create.github.io/token-zombie/) · [EditSutra](https://editsutra.github.io/)

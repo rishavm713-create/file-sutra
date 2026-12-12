@@ -45,6 +45,8 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
+// tells the app its window is still open
+setInterval(() => post("/ping").catch(() => {}), 20000);
 const post = async (path, body) => {
   const r = await fetch(path, { method: "POST", headers: { "X-Token": "__TOKEN__" }, body: JSON.stringify(body || {}) });
   const data = await r.json();

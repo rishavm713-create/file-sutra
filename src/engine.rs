@@ -465,7 +465,7 @@ pub fn online_only(path: &Path) -> io::Result<bool> {
 
 fn digest(path: &Path, limit: u64) -> io::Result<[u8; 32]> {
     let mut file = fs::File::open(path)?.take(limit);
-    let (mut hash, mut buf) = (Sha256::new(), vec![0; 1 << 17]);
+    let (mut hash, mut buf) = (Sha256::new(), vec![0; 1 << 20]);
     loop {
         let n = file.read(&mut buf)?;
         if n == 0 {

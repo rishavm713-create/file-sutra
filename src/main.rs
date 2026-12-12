@@ -1,9 +1,10 @@
-//! Usage: filesutra [--demo] [--no-open] | --report [folder]  (report: JSON, changes nothing)
+//! Usage: filesutra [--demo] [--no-open] [--app: quit after the window closes] | --report [folder]  (report: JSON, changes nothing)
 use filesutra::*;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const PORT: u16 = 8770;
@@ -16,6 +17,7 @@ struct App {
     items: Mutex<Vec<Item>>,
     suggested: Mutex<Vec<Suggestion>>,
     changing: Mutex<()>, // one sort, rename or undo at a time
+    seen: Mutex<Option<Instant>>, // last sign of life from the window
 }
 
 fn header(request: &Request, name: &'static str) -> String {
@@ -140,6 +142,10 @@ fn handle(app: &App, mut request: Request) {
             if !local || header(&request, "X-Token") != app.token {
                 return reply(request, 403, &json!({"error": "Refresh the page and try again."}));
             }
+            *app.seen.lock().unwrap() = Some(Instant::now());
+            if url == "/ping" {
+                return reply(request, 200, &json!({}));
+            }
             let mut body = String::new();
             let result = match request.as_reader().read_to_string(&mut body) {
                 Ok(_) => post(app, &url, &body),
@@ -155,20 +161,20 @@ fn handle(app: &App, mut request: Request) {
     }
 }
 
+/// Its own window without tabs where Chrome or Edge allows it, else the usual browser.
 fn open_browser(url: &str) {
     #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(url).spawn();
+    {
+        let own = ["Google Chrome", "Microsoft Edge", "Brave Browser"].into_iter().find(|n| Path::new(&format!("/Applications/{n}.app")).is_dir());
+        let _ = match own {
+            Some(name) => std::process::Command::new("open").args(["-na", name, "--args", &format!("--app={url}")]).spawn(),
+            None => std::process::Command::new("open").arg(url).spawn(),
+        };
+    }
     #[cfg(windows)]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", "msedge", &format!("--app={url}")]).spawn();
     #[cfg(not(any(target_os = "macos", windows)))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
-}
-
-/// history/ of the File Sutra repo the program sits in (beside sorter.py), if there is one.
-fn repo_history() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
-    let repo = exe.ancestors().skip(1).find(|d| d.join("sorter.py").is_file())?;
-    Some(repo.join("history")).filter(|h| h.is_dir())
 }
 
 fn run(args: &[String]) -> Result<()> {
@@ -185,10 +191,17 @@ fn run(args: &[String]) -> Result<()> {
         config.history = Some(data.join("history"));
         config.protected = Some(data.join("protected.json"));
         config.log_dir = Some(data);
-    } else {
-        CONFIG.write().unwrap().old_history = repo_history();
     }
-    let server = Server::http(("127.0.0.1", PORT)).map_err(|e| Error(format!("Cannot use port {PORT}: {e}")))?;
+    let url = format!("http://127.0.0.1:{PORT}");
+    let server = match Server::http(("127.0.0.1", PORT)) {
+        Ok(server) => server,
+        // opened a second time: show the window of the one already running
+        Err(_) if args.iter().any(|a| a == "--app") => {
+            open_browser(&url);
+            return Ok(());
+        }
+        Err(e) => return Err(Error(format!("Cannot use port {PORT}: {e}"))),
+    };
     let mut secret = [0u8; 16];
     getrandom::fill(&mut secret).map_err(|e| Error(e.to_string()))?;
     let app = Arc::new(App {
@@ -197,8 +210,20 @@ fn run(args: &[String]) -> Result<()> {
         items: Mutex::default(),
         suggested: Mutex::default(),
         changing: Mutex::default(),
+        seen: Mutex::default(),
     });
-    let url = format!("http://127.0.0.1:{PORT}");
+    if args.iter().any(|a| a == "--app") {
+        let app = app.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(10));
+            // hidden windows may only check in once a minute
+            let gone = app.seen.lock().unwrap().is_some_and(|at| at.elapsed() > Duration::from_secs(150));
+            // never stop halfway through moving files
+            if gone && app.changing.try_lock().is_ok() {
+                std::process::exit(0);
+            }
+        });
+    }
     println!("File Sutra is running: {url}  (close this window to stop)");
     if !args.iter().any(|a| a == "--no-open") {
         open_browser(&url);

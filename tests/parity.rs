@@ -1,4 +1,4 @@
-//! Every assertion of test_sorter.py. One test on purpose: it changes HOME, so nothing may run beside it.
+//! One test on purpose: it changes HOME, so nothing may run beside it.
 //! Everything happens in temp folders with a pretend home; real drives are never looked at.
 use filesutra::*;
 use std::collections::BTreeMap;
