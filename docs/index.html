@@ -7,88 +7,93 @@
 <link rel="canonical" href="https://rishavm713-create.github.io/file-sutra/">
 <meta property="og:title" content="File Sutra: organise your files and free up space">
 <meta property="og:description" content="Free, open-source file organizer and disk cleaner for Mac and Windows.">
-<meta property="og:image" content="https://rishavm713-create.github.io/file-sutra/cover.png">
+<meta property="og:image" content="https://rishavm713-create.github.io/file-sutra/cover.png?v=2">
 <meta property="og:url" content="https://rishavm713-create.github.io/file-sutra/">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"File Sutra","operatingSystem":"macOS, Windows","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Rishav Mishra","url":"https://rishavm713-create.github.io/"},"publisher":{"@type":"Organization","name":"SUTRA INTELLIGENCE"},"license":"https://opensource.org/licenses/MIT","url":"https://rishavm713-create.github.io/file-sutra/"}</script>
+<link rel="icon" href="icon-small.png">
 <style>
-  :root { --ink: #1d1d1f; --soft: #6e6e73; --blue: #0071e3; --wash: #f5f5f7; }
-  * { box-sizing: border-box; margin: 0; }
-  html { scroll-behavior: smooth; }
-  body { font: 19px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff; color: var(--ink); -webkit-font-smoothing: antialiased; }
-  nav { position: sticky; top: 0; z-index: 2; background: rgba(251,251,253,.8); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid #0000000f; }
-  nav div { max-width: 1040px; margin: 0 auto; padding: 12px 22px; display: flex; gap: 22px; align-items: center; font-size: 13px; }
-  nav b { margin-right: auto; font-size: 18px; }
-  nav a { color: var(--ink); text-decoration: none; opacity: .8; }
-  nav a.pill { background: var(--blue); color: #fff; opacity: 1; padding: 4px 14px; border-radius: 980px; }
-  section { padding: 120px 22px; text-align: center; }
-  h1 { font-size: clamp(48px, 9vw, 96px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; }
-  h2 { font-size: clamp(34px, 5.5vw, 56px); line-height: 1.08; letter-spacing: -.025em; font-weight: 600; margin-bottom: 18px; }
-  h3 { font-size: 24px; letter-spacing: -.01em; margin-bottom: 8px; }
-  .lead { font-size: clamp(19px, 2.4vw, 24px); color: var(--soft); max-width: 640px; margin: 20px auto 0; }
-  .go { display: inline-flex; gap: 22px; margin-top: 30px; align-items: center; }
-  .btn { background: var(--blue); color: #fff; padding: 12px 24px; border-radius: 980px; text-decoration: none; font-size: 17px; }
-  .more { color: #0066cc; text-decoration: none; font-size: 17px; }
-  .stage { max-width: 1040px; margin: 64px auto 0; display: block; width: 100%; border-radius: 28px; box-shadow: 0 50px 100px -40px #00000059; }
-  .dark { background: #000; color: #f5f5f7; } .dark .lead, .dark p { color: #a1a1a6; }
-  .wash { background: var(--wash); }
-  .grid { max-width: 1040px; margin: 56px auto 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; text-align: left; }
-  .card { grid-column: span 2; background: #fff; border-radius: 28px; padding: 34px 32px; font-size: 17px; overflow: hidden; }
-  .card p { color: var(--soft); }
-  .wide { grid-column: span 3; }
-  .card img { width: 100%; margin-top: 24px; border-radius: 14px; border: 1px solid #0000000f; display: block; }
-  .big { font-size: 56px; font-weight: 600; letter-spacing: -.03em; line-height: 1; margin-bottom: 16px; background: linear-gradient(90deg, #0071e3, #af52de 55%, #ff375f); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  pre { max-width: 760px; margin: 14px auto 0; text-align: left; background: #161617; color: #f5f5f7; border-radius: 16px; padding: 20px 22px; overflow-x: auto; font: 14px/1.6 ui-monospace, "SF Mono", Consolas, monospace; }
-  .os { margin-top: 36px; font-size: 14px; color: var(--soft); }
-  details { max-width: 720px; margin: 0 auto; text-align: left; border-bottom: 1px solid #d2d2d7; }
-  summary { cursor: pointer; padding: 22px 0; font-weight: 600; }
-  details p { padding-bottom: 22px; color: var(--soft); font-size: 17px; }
-  footer { padding: 34px 22px 60px; background: var(--wash); color: var(--soft); font-size: 12px; text-align: center; }
-  footer a { color: var(--soft); }
-  @media (max-width: 800px) { .card, .wide { grid-column: span 6; } section { padding: 80px 18px; } nav a.hide { display: none; } }
+:root{--bg:#06060a;--card:#101017;--line:#ffffff14;--ink:#f5f5f7;--soft:#9b9ba6;--a:#4f9dff;--b:#6f72ff;--c:#9b4dff}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:19px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+nav{position:fixed;inset:14px 14px auto;z-index:9;max-width:980px;margin:0 auto;display:flex;gap:22px;align-items:center;padding:10px 12px 10px 22px;border:1px solid var(--line);border-radius:980px;background:#0b0b11b8;backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);font-size:13px}
+nav b{margin-right:auto;font-size:16px;letter-spacing:-.01em}
+nav a{text-decoration:none;color:var(--soft)} nav a:hover{color:var(--ink)}
+.btn{display:inline-block;background:var(--ink);color:#000;border:0;border-radius:980px;padding:13px 26px;font:600 16px/1 inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:transform .2s} .btn:hover{transform:scale(1.04)}
+nav a.btn{color:#000;padding:8px 16px;font-size:13px}
+header{position:relative;min-height:100svh;display:grid;place-items:center;text-align:center;padding:110px 20px 60px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+header .in{position:relative;pointer-events:none;max-width:760px} header a{pointer-events:auto}
+.shade{position:absolute;inset:0;background:radial-gradient(ellipse 46% 40% at 50% 50%,#06060af0 35%,#06060a00 100%);pointer-events:none}
+h1{font-size:clamp(54px,10vw,128px);line-height:.98;letter-spacing:-.045em;font-weight:700}
+.grad{background:linear-gradient(100deg,var(--a),var(--b) 50%,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:clamp(36px,6vw,68px);line-height:1.05;letter-spacing:-.033em;font-weight:700}
+h3{font-size:24px;letter-spacing:-.012em;margin-bottom:8px}
+.lead{color:var(--soft);font-size:clamp(18px,2.2vw,23px);max-width:600px;margin:22px auto 0}
+.go{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:34px}
+.more{color:var(--a);text-decoration:none;font-size:16px}
+section{padding:130px 20px;text-align:center;position:relative}
+.band{border-top:1px solid var(--line)}
+.screen{max-width:980px;margin:56px auto 0;border:1px solid var(--line);border-radius:26px;padding:10px;background:linear-gradient(180deg,#ffffff12,#ffffff03);box-shadow:0 60px 140px -50px #7a6bff80}
+.screen video{width:100%;display:block;border-radius:17px}
+.grid{max-width:980px;margin:56px auto 0;display:grid;grid-template-columns:repeat(6,1fr);gap:18px;text-align:left}
+.card{grid-column:span 2;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:32px 30px;font-size:16px;overflow:hidden;position:relative}
+.card::before{content:"";position:absolute;inset:0;background:radial-gradient(320px circle at var(--x,-999px) var(--y,-999px),#8f86ff2b,transparent 60%);pointer-events:none}
+.card p{color:var(--soft)} .wide{grid-column:span 3}
+.card img{width:100%;display:block;margin-top:24px;border-radius:14px;background:#fff}
+.huge{font-size:58px;font-weight:700;letter-spacing:-.035em;line-height:1;margin-bottom:18px}
+.cmd{max-width:780px;margin:22px auto 0;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.cmd div{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:13px;margin-bottom:10px}
+.cmd button{padding:8px 16px;font-size:13px}
+pre{overflow-x:auto;font:13.5px/1.6 ui-monospace,"SF Mono",Consolas,monospace;padding-bottom:4px}
+details{max-width:720px;margin:0 auto;text-align:left;border-bottom:1px solid var(--line)}
+details:first-of-type{margin-top:40px}
+summary{cursor:pointer;padding:22px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between} summary::after{content:"+";color:var(--soft)} details[open] summary::after{content:"–"}
+details p{padding-bottom:22px;color:var(--soft);font-size:16px}
+#maker img{border-radius:50%;object-fit:cover;border:1px solid var(--line);margin-bottom:26px}
+footer{border-top:1px solid var(--line);padding:30px 20px 60px;color:var(--soft);font-size:12px;text-align:center}
+.js .up{opacity:0;transform:translateY(36px);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)} .js .up.on{opacity:1;transform:none}
+@media(max-width:800px){.card,.wide{grid-column:span 6}section{padding:90px 16px}nav a.hide{display:none}}
+@media(prefers-reduced-motion:reduce){.js .up{opacity:1;transform:none;transition:none}}
 </style>
 <body>
-<nav><div><b>File Sutra</b><a class="hide" href="#features">Features</a><a class="hide" href="#safety">Safety</a><a class="hide" href="#maker">Creator</a><a class="hide" href="https://github.com/rishavm713-create/file-sutra">GitHub</a><a class="pill" href="#install">Get it</a></div></nav>
+<nav><b><img src="icon-small.png" alt="" width="28" height="28" style="vertical-align:-8px;margin-right:8px">File Sutra</b><a class="hide" href="#demo">Demo</a><a class="hide" href="#features">Features</a><a class="hide" href="#maker">Creator</a><a class="hide" href="https://github.com/rishavm713-create/file-sutra">GitHub</a><a class="btn" href="#install">Get it</a></nav>
+<header>
+  <canvas aria-hidden="true"></canvas><div class="shade"></div>
+  <div class="in">
+    <img src="icon-small.png" alt="File Sutra logo" width="112" height="112" style="margin-bottom:22px;filter:drop-shadow(0 18px 40px #6a5cff99)">
+    <h1>Every file,<br><span class="grad">in its place.</span></h1>
+    <p class="lead">A free file organizer and disk cleaner for Mac and Windows. Open it, and your messy folders sort and rename themselves.</p>
+    <div class="go"><a class="btn" href="#install">Get File Sutra</a><a class="more" href="#demo">Watch it work &rsaquo;</a></div>
+  </div>
+</header>
 <main>
-<section>
-  <h1>Messy files.<br>Sorted.</h1>
-  <p class="lead">File Sutra is a free file organizer and disk cleaner for Mac and Windows. Open it and watch your files fly into place.</p>
-  <div class="go"><a class="btn" href="#install">Get File Sutra</a><a class="more" href="#features">See what it does &rsaquo;</a></div>
-  <video class="stage" src="demo.mp4" poster="screen.png" autoplay muted loop playsinline aria-label="File Sutra organising sample files"></video>
+<section id="demo" class="band">
+  <h2 class="up">Watch a mess<br>sort itself.</h2>
+  <p class="lead up">A real recording of File Sutra on sample files.</p>
+  <div class="screen up"><video src="demo.mp4" autoplay muted loop playsinline controls></video></div>
 </section>
-<section class="wash" id="features">
-  <h2>One scan.<br>Everything handled.</h2>
+<section id="features" class="band">
+  <h2 class="up">One click to open.<br><span class="grad">Then it gets to work.</span></h2>
   <div class="grid">
-    <div class="card wide"><h3>Organises by itself</h3><p>Loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and on your other drives go into folders by type, in the same place. One Undo puts them back.</p><img src="shot-organised.png" alt="Folders filled with organised files" loading="lazy"></div>
-    <div class="card wide"><h3>Tells you what is safe to delete</h3><p>Caches, old installers, unfinished downloads and exact copies, each with a reason. Nothing goes until you say so.</p><img src="shot-safe.png" alt="Safe to delete list with ticked items" loading="lazy"></div>
-    <div class="card wide"><h3>Names files properly</h3><p>Cleans messy file names and dates your screenshots and camera photos, by itself. Undo restores the old names.</p><img src="shot-names.png" alt="Suggested new file names" loading="lazy"></div>
-    <div class="card wide"><div class="big">SHA-256</div><h3>Real duplicates only</h3><p>Two files count as copies only when every byte matches. A similar name is never enough, and one copy is always kept.</p></div>
-    <div class="card"><h3>Large files</h3><p>See the biggest files and old chats in one Review list. They are never ticked for you.</p></div>
-    <div class="card"><h3>Any drive</h3><p>Pendrives, SSDs and hard disks are scanned along with your computer.</p></div>
-    <div class="card"><h3>AI tool storage</h3><p>Shows old Claude chat logs and app caches. Downloaded AI models stay unticked.</p></div>
-    <div class="card wide"><h3>Works with coding agents</h3><p>Claude Code, Codex and others can read a report of your storage without changing anything.</p></div>
-    <div class="card wide"><h3>Private</h3><p>No account and no upload. Your files never leave your computer.</p></div>
+    <div class="card wide up"><h3>Organises by itself</h3><p>Loose files in Downloads, Desktop, Documents, Pictures, Videos, Music and on your other drives go into folders by type, in the same place.</p><img src="shot-organised.png" alt="Folders filled with organised files" loading="lazy"></div>
+    <div class="card wide up"><h3>Names files properly</h3><p>Cleans messy names and dates your screenshots and camera photos. Undo brings the old names back.</p><img src="shot-names.png" alt="New file names" loading="lazy"></div>
+    <div class="card wide up"><h3>Shows what is safe to delete</h3><p>Caches, old installers, unfinished downloads and copies, each with a reason. You decide.</p><img src="shot-safe.png" alt="Safe to delete list" loading="lazy"></div>
+    <div class="card wide up"><div class="huge grad">SHA-256</div><h3>Real duplicates only</h3><p>Two files are copies only when every byte matches. A similar name is never enough, and one copy is always kept.</p></div>
+    <div class="card up"><h3>Careful by design</h3><p>Folders you made, project folders and password or key files are left alone.</p></div>
+    <div class="card up"><h3>Undo</h3><p>Every move and rename is recorded. Trash needs your confirmation.</p></div>
+    <div class="card up"><h3>Private</h3><p>No account, no upload, no AI needed. Your files stay on your computer.</p></div>
   </div>
 </section>
-<section class="dark" id="safety">
-  <h2>Careful by design.</h2>
-  <p class="lead">Nothing is deleted for good. Items go to the Trash only after you confirm, and every move can be undone until you empty it.</p>
-  <div class="grid">
-    <div class="card" style="background:#161617"><h3>System left alone</h3><p>Operating system files and apps are never scanned for removal.</p></div>
-    <div class="card" style="background:#161617"><h3>Projects left alone</h3><p>Code, Premiere and After Effects project folders are not rearranged.</p></div>
-    <div class="card" style="background:#161617"><h3>Secrets left alone</h3><p>Password files, keys and certificates are never listed or moved.</p></div>
-  </div>
+<section id="install" class="band">
+  <h2 class="up">Installs as a normal app.</h2>
+  <p class="lead up">One command. After that, open it from Applications or the Start menu.</p>
+  <div class="cmd up"><div><span>Mac &middot; Terminal</span><button class="btn">Copy</button></div><pre>curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash</pre></div>
+  <div class="cmd up"><div><span>Windows &middot; PowerShell</span><button class="btn">Copy</button></div><pre>irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex</pre></div>
 </section>
-<section id="install">
-  <h2>Ready in one command.</h2>
-  <p class="lead">It installs as a normal app, in Applications or the Start menu. No Python, no AI agent, no account.</p>
-  <p class="os">Mac &middot; Terminal</p>
-  <pre>curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash</pre>
-  <p class="os">Windows &middot; PowerShell</p>
-  <pre>irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex</pre>
-</section>
-<section class="wash">
-  <h2>Questions.</h2>
+<section class="band"><h2 class="up">Questions.</h2>
   <details><summary>Do I need Claude, Codex or another AI?</summary><p>No. File Sutra runs completely on its own. A coding agent can read a storage report if you want advice, but that is optional.</p></details>
   <details><summary>Is it really free?</summary><p>Yes. File Sutra is open source under the MIT licence.</p></details>
   <details><summary>Does it move files without asking?</summary><p>Yes, for one thing: when you open it, it sorts loose files in your folders and drives into type folders. Undo puts them back. Sending anything to the Trash always needs your confirmation.</p></details>
@@ -96,13 +101,39 @@
   <details><summary>Does it read inside my files?</summary><p>It sorts by name and type. To confirm duplicates it compares the bytes on your computer, and sends nothing anywhere.</p></details>
   <details><summary>Has it been tested on Windows?</summary><p>The file logic is tested automatically on Windows. The screen has not yet been tried on a real Windows PC.</p></details>
 </section>
-<section id="maker">
-  <img src="rishav.webp" alt="Rishav Mishra, creator of File Sutra" width="180" height="180" loading="lazy" style="border-radius:50%;object-fit:cover">
-  <h2 style="margin-top:24px">Built by Rishav Mishra.</h2>
-  <p class="lead">File Sutra is a SUTRA INTELLIGENCE product.</p>
-  <div class="go" style="flex-wrap:wrap;justify-content:center"><a class="more" href="https://rishavm713-create.github.io/">Portfolio &rsaquo;</a><a class="more" href="https://rishavm713-create.github.io/token-zombie/">Token Zombie &rsaquo;</a><a class="more" href="https://editsutra.github.io/">EditSutra &rsaquo;</a><a class="more" href="https://rishavm713-create.github.io/sutra-intelligence-site/">Sutra Intelligence &rsaquo;</a></div>
+<section id="maker" class="band">
+  <img class="up" src="rishav.webp" alt="Rishav Mishra, creator of File Sutra" width="170" height="170" loading="lazy">
+  <h2 class="up">Built by Rishav Mishra.</h2>
+  <p class="lead up">File Sutra is a SUTRA INTELLIGENCE product.</p>
+  <div class="go"><a class="more" href="https://rishavm713-create.github.io/">Portfolio &rsaquo;</a><a class="more" href="https://rishavm713-create.github.io/token-zombie/">Token Zombie &rsaquo;</a><a class="more" href="https://editsutra.github.io/">EditSutra &rsaquo;</a><a class="more" href="https://rishavm713-create.github.io/sutra-intelligence-site/">Sutra Intelligence &rsaquo;</a></div>
 </section>
 </main>
 <footer>File Sutra &middot; MIT licence &middot; Made with <a href="https://claude.com/claude-code">Claude Code</a> &middot; <a href="https://github.com/rishavm713-create/file-sutra">Source on GitHub</a></footer>
+<script>
+document.documentElement.classList.add('js');
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.up').forEach(e=>io.observe(e));
+document.querySelectorAll('.card').forEach(c=>c.onpointermove=e=>{const r=c.getBoundingClientRect();c.style.setProperty('--x',e.clientX-r.left+'px');c.style.setProperty('--y',e.clientY-r.top+'px')});
+document.querySelectorAll('.cmd button').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.closest('.cmd').querySelector('pre').textContent).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}));
+// files drift in from anywhere, then travel a thread to their folder
+const cv=document.querySelector('canvas'),g=cv.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const kinds=[['Photos','#4ade80'],['Videos','#fbbf24'],['PDFs','#60a5fa'],['Music','#f472b6'],['Screenshots','#7aa2ff'],['Documents','#c58bff'],['Archives','#94a3b8'],['Installers','#fb7185']];
+let W,H,hubs,bits;
+function size(){const d=Math.min(devicePixelRatio,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  const narrow=W<760;
+  hubs=kinds.map((k,i)=>{const left=i<4,n=i%4;return{name:k[0],col:k[1],x:narrow?W*(.14+.24*n):(left?W*(.08+(n%3===0?.04:0)):W*(.92-(n%3===0?.04:0))),y:narrow?(left?H*.12:H*.91):H*(.2+.2*n)}});
+  bits=Array.from({length:narrow?36:90},()=>spawn(Math.random()))}
+function spawn(t=0){const h=Math.floor(Math.random()*8);return{h,t,s:.0016+Math.random()*.0026,x:W*(.15+Math.random()*.7),y:H*Math.random(),w:9+Math.random()*9,r:Math.random()*6}}
+function draw(){g.clearRect(0,0,W,H);
+  for(const b of bits){const h=hubs[b.h],cx=(b.x+h.x)/2,cy=h.y,u=1-b.t,px=u*u*b.x+2*u*b.t*cx+b.t*b.t*h.x,py=u*u*b.y+2*u*b.t*cy+b.t*b.t*h.y;
+    g.globalAlpha=.13;g.strokeStyle=h.col;g.lineWidth=1;g.beginPath();g.moveTo(b.x,b.y);g.quadraticCurveTo(cx,cy,h.x,h.y);g.stroke();
+    g.globalAlpha=Math.min(1,b.t*5,(1-b.t)*5)*.95;g.fillStyle=h.col;g.save();g.translate(px,py);g.rotate(b.r*u);const w=b.w*(1-b.t*.55);g.beginPath();g.roundRect(-w/2,-w*.65,w,w*1.3,2.5);g.fill();g.restore();
+    if(!still&&(b.t+=b.s)>=1)Object.assign(b,spawn())}
+  g.font='600 12px system-ui';g.textAlign='center';
+  for(const h of hubs){g.globalAlpha=1;g.fillStyle='#14141d';g.strokeStyle=h.col+'66';g.beginPath();g.roundRect(h.x-44,h.y-15,88,30,10);g.fill();g.stroke();g.fillStyle=h.col;g.fillText(h.name,h.x,h.y+4)}
+  if(!still&&scrollY<innerHeight)requestAnimationFrame(draw);else if(!still)setTimeout(draw,400)}
+addEventListener('resize',size);size();draw();
+</script>
 </body>
 </html>

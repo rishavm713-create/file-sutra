@@ -12,6 +12,8 @@ cat > "$app/MacOS/File Sutra" <<'RUN'
 nohup "$(dirname "$0")/filesutra" --app >/dev/null 2>&1 &
 RUN
 chmod +x "$app/MacOS/File Sutra"
+mkdir -p "$app/Resources"
+curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/docs/icon.icns -o "$app/Resources/icon.icns"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -20,7 +22,9 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>File Sutra</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
+<key>CFBundleIconFile</key><string>icon</string>
 </dict></plist>
 PLIST
+touch "$HOME/Applications/File Sutra.app"
 echo "Installed. Find File Sutra in Launchpad or your Applications folder. You can close this window."
 open "$HOME/Applications/File Sutra.app"
