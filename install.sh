@@ -31,6 +31,8 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>icon</string>
 </dict></plist>
 PLIST
+# sign the whole app, so macOS remembers what you allowed instead of asking again
+codesign --force --deep --sign - "$base/File Sutra.app"
 touch "$base/File Sutra.app"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$base/File Sutra.app" || true
 echo "Installed. Find File Sutra in Launchpad or your Applications folder. You can close this window."
