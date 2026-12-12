@@ -1,0 +1,199 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Sorter</title>
+<style>
+  body { margin: 0; font: 15px/1.45 -apple-system, sans-serif; background: #fbf9f6; color: #1d1b19; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 40px; }
+  h1 { font: 600 30px/1.2 Georgia, serif; margin: 0 0 12px; }
+  h1 em { color: #d9531e; }
+  h2 { font: 600 19px Georgia, serif; margin: 28px 0 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  input[type=text] { flex: 1; min-width: 220px; }
+  input[type=text], button { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #e2dcd3; background: #fff; color: inherit; }
+  button { cursor: pointer; }
+  button.main { background: #d9531e; border-color: #d9531e; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  #status, .muted { color: #6f6a63; }
+  #warn { color: #a33c10; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid #e8e2d9; padding: 8px 0; margin-top: 10px; }
+  .stats b { display: block; font: 600 24px Georgia, serif; }
+  canvas { display: block; width: 100%; height: 60vh; min-height: 340px; }
+  .item { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee9e1; overflow-wrap: anywhere; }
+  .item small { color: #6f6a63; margin-left: auto; text-align: right; max-width: 60%; }
+  .list { max-height: 320px; overflow: auto; }
+</style>
+<main>
+  <h1>Sorting my <em id="title">files</em></h1>
+  <div class="row" id="places"></div>
+  <div class="row">
+    <input type="text" id="other" placeholder="Another folder (optional)" aria-label="Another folder">
+    <label><input type="checkbox" id="deep"> Also check subfolders for copies</label>
+  </div>
+  <div class="row">
+    <button id="scan">Show me the plan</button>
+    <button id="sort" class="main" disabled>Yes, do this</button>
+    <button id="undo">Undo last sort</button>
+  </div>
+  <div id="warn"></div>
+  <div id="status" role="status">The plan only reads your files. Nothing moves until you say yes.</div>
+  <div class="stats">
+    <div><b id="nfiles">0</b>files</div>
+    <div><b id="ncopies">0</b>exact copies</div>
+    <div><b id="nfolders">0</b>folders</div>
+    <div><b id="nspace">0 MB</b>goes to Trash</div>
+  </div>
+  <canvas id="web"></canvas>
+  <h2>Copies that go to the Trash</h2><div class="list" id="copies"></div>
+  <h2>Where each file goes</h2><div class="list" id="moves"></div>
+  <h2>Biggest files and installers</h2>
+  <p class="muted">These stay unless you tick them.</p><div class="list" id="big"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = async (path, body) => {
+  const r = await fetch(path, { method: "POST", headers: { "X-Token": "__TOKEN__" }, body: JSON.stringify(body || {}) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+};
+const colors = ["#d9531e","#2f8f86","#5566d6","#c73e68","#a98310","#3d913d","#8c4fbf","#2a7fc4","#b96a3c","#6f8420","#b4479d","#5f6c7d","#888","#333","#c99"];
+const START = __START__;
+const short = n => n.split("/").pop();
+const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB";
+const canvas = $("web"), ctx = canvas.getContext("2d");
+let items = [], dots = [], hubs = [], sorted = false;
+
+function row(text, note, box) {
+  const el = document.createElement("label"), name = document.createElement("span"), small = document.createElement("small");
+  el.className = "item";
+  if (box) el.append(box);
+  name.textContent = text;
+  small.textContent = note;
+  el.append(name, small);
+  return el;
+}
+
+const fill = (id, rows, empty) => $(id).replaceChildren(...(rows.length ? rows : [empty]));
+const ticked = () => [...document.querySelectorAll("#big input:checked")].map(b => b.value);
+const trashed = () => { const t = new Set(ticked()); return items.filter(f => f.action === "trash" || t.has(f.path)); };
+const count = () => $("nspace").textContent = mb(trashed().reduce((n, f) => n + f.size, 0));
+
+function show() {
+  const copies = items.filter(f => f.action === "trash"), moves = items.filter(f => f.action === "move");
+  const cats = [...new Set(items.map(f => f.cat))];
+  $("nfiles").textContent = items.length;
+  $("ncopies").textContent = copies.length;
+  $("nfolders").textContent = new Set(moves.map(f => f.to)).size;
+  fill("copies", copies.map(f => row(f.path, f.note)), "No exact copies.");
+  fill("moves", moves.map(f => row(f.name, "→ " + f.to)), "Nothing to move.");
+  const big = items.filter(f => f.action !== "trash").sort((a, b) => b.size - a.size)
+    .filter((f, i) => i < 15 || f.note);
+  fill("big", big.map(f => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = f.path;
+    box.onchange = count;
+    return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
+  }), "Nothing here.");
+  count();
+
+  sorted = false;
+  hubs = cats.map((name, i) => {
+    const a = i / cats.length * Math.PI * 2;
+    return { name, x: Math.cos(a) * .74, y: Math.sin(a) * .74, color: colors[i % colors.length], n: items.filter(f => f.cat === name).length };
+  });
+  let thumbs = 0;
+  const shown = items.slice(0, 1500);
+  dots = shown.map((f, i) => {
+    const hub = hubs[cats.indexOf(f.cat)];
+    const a = i * 2.4, r = Math.sqrt((i + 1) / shown.length) * .46;
+    const b = Math.random() * Math.PI * 2, s = .05 + Math.random() * .13;
+    let img = null;
+    if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
+      img = new Image();
+      img.src = `/thumb?i=${i}&t=__TOKEN__`;
+    }
+    return { hub, img, x: 0, y: 0, mess: [Math.cos(a) * r, Math.sin(a) * r], home: [hub.x + Math.cos(b) * s, hub.y + Math.sin(b) * s] };
+  });
+}
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio;
+  if (canvas.width !== w * ratio || canvas.height !== h * ratio) { canvas.width = w * ratio; canvas.height = h * ratio; }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const at = (x, y) => [w / 2 + x * Math.min(w * .46, h * .8), h / 2 + y * h * .45];
+  const [cx, cy] = at(0, 0);
+  ctx.textAlign = "center";
+  for (const d of dots) {
+    const [tx, ty] = sorted ? d.home : d.mess;
+    d.x += (tx - d.x) * .06;
+    d.y += (ty - d.y) * .06;
+    const [x, y] = at(d.x, d.y), [ax, ay] = sorted ? at(d.hub.x, d.hub.y) : [cx, cy];
+    ctx.strokeStyle = d.hub.color + (dots.length > 300 ? "1c" : "40");
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x, y); ctx.stroke();
+    if (d.img && d.img.complete && d.img.naturalWidth) {
+      const side = Math.min(d.img.naturalWidth, d.img.naturalHeight);
+      ctx.drawImage(d.img, (d.img.naturalWidth - side) / 2, (d.img.naturalHeight - side) / 2, side, side, x - 11, y - 11, 22, 22);
+    } else {
+      ctx.fillStyle = d.hub.color;
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
+    }
+  }
+  ctx.font = "600 13px -apple-system";
+  for (const hub of hubs) {
+    const [x, y] = at(hub.x, hub.y), text = `${hub.name} (${hub.n})`, width = ctx.measureText(text).width + 18;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = hub.color;
+    ctx.beginPath(); ctx.roundRect(x - width / 2, y - 13, width, 26, 13); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hub.color;
+    ctx.fillText(text, x, y + 4);
+  }
+  requestAnimationFrame(draw);
+}
+
+const run = fn => () => fn().catch(e => $("status").textContent = e.message);
+
+async function scan() {
+  const folders = [...document.querySelectorAll("#places input:checked")].map(b => b.value).concat($("other").value.trim()).filter(Boolean);
+  $("status").textContent = "Reading your files…";
+  $("sort").disabled = true;
+  items = (await post("/scan", { folders, deep: $("deep").checked })).items;
+  $("title").textContent = folders.map(short).join(", ");
+  show();
+  $("sort").disabled = !items.length;
+  $("status").textContent = "This is the plan. Check the lists below, then press Yes.";
+}
+
+$("scan").onclick = run(scan);
+$("sort").onclick = run(async () => {
+  const trash = ticked(), n = trashed();
+  if (!confirm(`Move ${items.filter(f => f.action === "move").length} files into folders and ${n.length} to the Trash?`)) return;
+  $("sort").disabled = true;
+  const r = await post("/sort", { trash });
+  sorted = true;
+  $("status").textContent = `Done: ${r.moved} files moved. ${mb(r.freed)} is in the Trash, empty it to get the space back.`
+    + (r.log ? ` Log: ${r.log}.` : "") + (r.failed.length ? ` Could not move: ${r.failed.join("; ")}` : "");
+});
+$("undo").onclick = run(async () => {
+  const r = await post("/undo");
+  $("sort").disabled = true;
+  sorted = false;
+  $("status").textContent = `Put back ${r.restored} files.` + (r.left ? ` ${r.left} could not be put back.` : "");
+});
+
+run(async () => {
+  const { places, warning } = await post("/places");
+  $("warn").textContent = warning;
+  $("places").replaceChildren(...(START.length ? START : places).map(path => {
+    const label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = path;
+    box.checked = START.length > 0 || short(path) === "Downloads";
+    label.append(box, " " + (path.startsWith("/Volumes/") ? "Drive: " : "") + short(path));
+    return label;
+  }));
+})();
+draw();
+</script>
