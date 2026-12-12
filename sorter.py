@@ -40,6 +40,9 @@ CATEGORIES = {
     "Code": "py js ts jsx tsx html css json sh ipynb java c cpp swift go rs",
     "Fonts": "ttf otf woff woff2",
 }
+CATEGORIES["Documents"] += " gdoc"
+CATEGORIES["Sheets"] += " gsheet"
+CATEGORIES["Slides"] += " gslides"
 BY_EXT = {ext: name for name, exts in CATEGORIES.items() for ext in exts.split()}
 OURS = [*CATEGORIES, "Screenshots", "Invoices", "Other"]
 PARTIAL = {".crdownload", ".part", ".partial", ".download"}
@@ -66,15 +69,24 @@ def category(path):
     return BY_EXT.get(ext.lstrip("."), "Other")
 
 
+def google_drive(path):
+    """The Google Drive account folder (Mac desktop app) that path is inside, or None."""
+    base = Path.home().resolve() / "Library" / "CloudStorage"
+    if base not in path.parents:
+        return None
+    account = base / path.relative_to(base).parts[0]
+    return account if account.name.startswith("GoogleDrive-") and path != account else None
+
+
 def check_folder(path):
-    """Only ordinary folders in the home folder or on another drive."""
+    """Only ordinary folders in the home folder, Google Drive or another drive."""
     path = Path(path).expanduser().resolve()
     home = Path.home().resolve()
     if not path.is_dir():
         raise ValueError(f"That folder does not exist: {path}")
     temp = Path(tempfile.gettempdir()).resolve()
     other_drive = path.drive != home.drive if WINDOWS else VOLUMES in path.parents
-    if temp not in path.parents and not other_drive:
+    if temp not in path.parents and not other_drive and not google_drive(path):
         if home not in path.parents:
             raise ValueError("Pick a folder like Downloads, or another drive.")
         first = path.relative_to(home).parts[0]
@@ -105,7 +117,10 @@ def places():
     synced = (icloud / "Documents").exists() or (icloud / "Desktop").exists() or (home / "OneDrive" / "Desktop").exists()
     warn = ("Your Desktop or Documents sync online (iCloud or OneDrive): moving files there also "
             "moves them on your other devices." if synced else "")
-    return {"places": [str(p) for p in found + drives()], "warning": warn}
+    gdrive = sorted((home / "Library" / "CloudStorage").glob("GoogleDrive-*/My Drive"))
+    if gdrive:
+        warn += " Moving files in Google Drive also moves them online and on your other devices."
+    return {"places": [str(p) for p in found + gdrive + drives()], "warning": warn.strip()}
 
 
 def is_project(folder, names):
@@ -209,6 +224,9 @@ def trash_for(path):
         # USB drives have no Recycle Bin, so deleting there would be permanent: use a folder instead
         home = Path.home()
         return (home if path.drive == home.drive else Path(path.anchor)) / TRASH_NAME
+    if account := google_drive(path):
+        # moving out of Drive would download the file, so keep the Trash folder inside Drive
+        return account / path.relative_to(account).parts[0] / TRASH_NAME
     if VOLUMES in path.parents:
         drive = VOLUMES / path.relative_to(VOLUMES).parts[0]
         return drive / ".Trashes" / str(os.getuid())

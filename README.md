@@ -39,6 +39,14 @@ On Windows you can also double-click `Open File Sorter.bat`. On a Mac, double-cl
 
 Space comes back only after you empty the Trash (with the drive still connected).
 
+## Google Drive and Google Photos
+
+- **Google Drive (Mac):** install the Drive desktop app and tick **My Drive**. Online-only files are
+  moved by name but never opened or downloaded, so copies among them are not detected. Removed files
+  go to `My Drive/File Sorter Trash`. Changes show up online and on your other devices.
+- **Google Photos:** download with [Google Takeout](https://takeout.google.com), unzip into one folder
+  and sort that. Your online library is not changed.
+
 ## Limits
 
 - Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.

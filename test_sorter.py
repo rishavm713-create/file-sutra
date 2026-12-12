@@ -37,4 +37,21 @@ for bad in (Path.home(), Path.home() / "Library", Path.home() / "AppData", folde
         raise AssertionError(f"accepted {bad}")
     except ValueError:
         pass
+
+# Google Drive on a Mac, in a pretend home folder
+import os
+home = Path(tempfile.mkdtemp()).resolve()
+os.environ["HOME"] = os.environ["USERPROFILE"] = str(home)
+mine = home / "Library" / "CloudStorage" / "GoogleDrive-a@example.com" / "My Drive"
+(mine / "Trip").mkdir(parents=True)
+sorter.tempfile.gettempdir = lambda: str(home / "no-temp")
+assert sorter.check_folder(mine) == mine and sorter.check_folder(mine / "Trip")
+assert sorter.trash_for(mine / "Trip" / "a.jpg") == (home / sorter.TRASH_NAME if sorter.WINDOWS else mine / sorter.TRASH_NAME)
+assert str(mine) in sorter.places()["places"]
+for bad in (home / "Library", mine.parent):
+    try:
+        sorter.check_folder(bad)
+        raise AssertionError(f"accepted {bad}")
+    except ValueError:
+        pass
 print("PASS")
