@@ -1,0 +1,218 @@
+//! Usage: filesutra [--demo] [--no-open] | --report [folder]  (report: JSON, changes nothing)
+use filesutra::*;
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use tiny_http::{Header, Method, Request, Response, Server};
+
+const PORT: u16 = 8770;
+const PAGE: &str = include_str!("../index.html");
+
+struct App {
+    token: String,
+    start: Vec<String>,
+    // the last plan shown; only these files can be moved or previewed
+    items: Mutex<Vec<Item>>,
+    suggested: Mutex<Vec<Suggestion>>,
+    changing: Mutex<()>, // one sort, rename or undo at a time
+}
+
+fn header(request: &Request, name: &'static str) -> String {
+    request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_string()).unwrap_or_default()
+}
+
+fn send(request: Request, code: u16, body: Vec<u8>, kind: &str) {
+    let kind = Header::from_bytes("Content-Type", kind).expect("plain ASCII header");
+    let _ = request.respond(Response::from_data(body).with_status_code(code).with_header(kind));
+}
+
+fn reply(request: Request, code: u16, body: &impl Serialize) {
+    send(request, code, serde_json::to_vec(body).unwrap_or_default(), "application/json");
+}
+
+fn thumb(app: &App, query: &str) -> Option<(Vec<u8>, String)> {
+    let value = |key: &str| query.split('&').filter_map(|p| p.split_once('=')).find(|(k, v)| *k == key && !v.is_empty()).map(|(_, v)| v.to_string());
+    if query.split('&').filter(|p| p.starts_with("t=")).count() != 1 || value("t")? != app.token {
+        return None;
+    }
+    let index: usize = value("i")?.parse().ok()?;
+    let path = app.items.lock().unwrap().get(index)?.path.clone();
+    let path = Path::new(&path);
+    let ext = path.extension()?.to_str()?.to_lowercase();
+    if !["jpg", "jpeg", "png", "gif", "webp"].contains(&ext.as_str()) || online_only(path).ok()? {
+        return None;
+    }
+    Some((std::fs::read(path).ok()?, format!("image/{}", ext.replace("jpg", "jpeg"))))
+}
+
+fn strings(data: &Value, key: &str) -> Result<Vec<String>> {
+    match data.get(key) {
+        None => Ok(vec![]),
+        Some(v) => Ok(serde_json::from_value(v.clone())?),
+    }
+}
+
+fn to_value(value: impl Serialize) -> Result<Value> {
+    Ok(serde_json::to_value(value)?)
+}
+
+/// None: no such address.
+fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
+    let data: Value = serde_json::from_str(if body.is_empty() { "{}" } else { body })?;
+    let start = || app.start.first().map(check_folder).transpose();
+    let value = match url {
+        "/places" => places(),
+        "/scan" => {
+            let roots = strings(&data, "folders")?.iter().filter(|f| !f.trim().is_empty()).map(check_folder).collect::<Result<Vec<PathBuf>>>()?;
+            if roots.is_empty() {
+                return Err(Error("Pick at least one folder or drive.".into()));
+            }
+            let deep = data.get("deep").and_then(Value::as_bool).unwrap_or(false);
+            let items = plan(&roots, deep)?;
+            *app.items.lock().unwrap() = items.clone();
+            json!({ "items": items })
+        }
+        "/auto" => {
+            let only = match data.get("folder").and_then(Value::as_str).filter(|f| !f.is_empty()) {
+                Some(f) => Some(check_folder(f)?),
+                None => start()?,
+            };
+            let result = auto(only.as_deref())?;
+            *app.items.lock().unwrap() = result.items.clone();
+            to_value(result)?
+        }
+        "/sort" => {
+            let _one = app.changing.lock().unwrap();
+            let items = app.items.lock().unwrap().clone();
+            let result = apply(&items, &strings(&data, "trash")?, None, &strings(&data, "skip")?)?;
+            // what is still where it was can be offered again
+            app.items.lock().unwrap().retain(|i| Path::new(&i.path).exists());
+            to_value(result)?
+        }
+        "/undo" => {
+            let _one = app.changing.lock().unwrap();
+            to_value(undo(data.get("id").and_then(Value::as_str).unwrap_or(""))?)?
+        }
+        "/names" => {
+            let found = names(start()?.as_deref())?;
+            *app.suggested.lock().unwrap() = found.clone();
+            json!({ "names": found })
+        }
+        "/rename" => {
+            let _one = app.changing.lock().unwrap();
+            let suggested = std::mem::take(&mut *app.suggested.lock().unwrap());
+            to_value(rename(&suggested, &strings(&data, "paths")?)?)?
+        }
+        "/history" => json!({ "history": history()? }),
+        "/protected" => {
+            let paths = if data.get("paths").is_some() { set_protected(&strings(&data, "paths")?)? } else { protected() };
+            app.items.lock().unwrap().clear(); // an old plan may list something that is now protected
+            json!({ "paths": paths })
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(value))
+}
+
+fn handle(app: &App, mut request: Request) {
+    let host = header(&request, "Host");
+    let local = host == format!("127.0.0.1:{PORT}") || host == format!("localhost:{PORT}");
+    let url = request.url().to_string();
+    let not_found = json!({"error": "Not found"});
+    match request.method() {
+        Method::Get => {
+            let (path, query) = url.split_once('?').unwrap_or((&url, ""));
+            if local && path == "/" {
+                let start = serde_json::to_string(&app.start).unwrap_or_default().replace('<', "\\u003c");
+                let page = PAGE.replace("__TOKEN__", &app.token).replace("__START__", &start);
+                return send(request, 200, page.into_bytes(), "text/html; charset=utf-8");
+            }
+            if local && path == "/thumb" {
+                if let Some((bytes, kind)) = thumb(app, query) {
+                    return send(request, 200, bytes, &kind);
+                }
+            }
+            reply(request, 404, &not_found)
+        }
+        Method::Post => {
+            // the token stops other web pages from moving files through this server
+            if !local || header(&request, "X-Token") != app.token {
+                return reply(request, 403, &json!({"error": "Refresh the page and try again."}));
+            }
+            let mut body = String::new();
+            let result = match request.as_reader().read_to_string(&mut body) {
+                Ok(_) => post(app, &url, &body),
+                Err(e) => Err(e.into()),
+            };
+            match result {
+                Ok(Some(value)) => reply(request, 200, &value),
+                Ok(None) => reply(request, 404, &not_found),
+                Err(e) => reply(request, 400, &json!({"error": e.0})),
+            }
+        }
+        _ => reply(request, 501, &json!({"error": "Unsupported method"})),
+    }
+}
+
+fn open_browser(url: &str) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(windows)]
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
+/// history/ of the File Sutra repo the program sits in (beside sorter.py), if there is one.
+fn repo_history() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let repo = exe.ancestors().skip(1).find(|d| d.join("sorter.py").is_file())?;
+    Some(repo.join("history")).filter(|h| h.is_dir())
+}
+
+fn run(args: &[String]) -> Result<()> {
+    if let Some(at) = args.iter().position(|a| a == "--report") {
+        let found = report(args.get(at + 1).map_or("", String::as_str))?;
+        println!("{}", serde_json::to_string_pretty(&found)?);
+        return Ok(());
+    }
+    let mut start = vec![];
+    if args.iter().any(|a| a == "--demo") {
+        start.push(demo_folder()?.to_string_lossy().into_owned());
+        let data = temp_folder("sorter-demo-data-")?;
+        let mut config = CONFIG.write().unwrap();
+        config.history = Some(data.join("history"));
+        config.protected = Some(data.join("protected.json"));
+        config.log_dir = Some(data);
+    } else {
+        CONFIG.write().unwrap().old_history = repo_history();
+    }
+    let server = Server::http(("127.0.0.1", PORT)).map_err(|e| Error(format!("Cannot use port {PORT}: {e}")))?;
+    let mut secret = [0u8; 16];
+    getrandom::fill(&mut secret).map_err(|e| Error(e.to_string()))?;
+    let app = Arc::new(App {
+        token: secret.iter().map(|b| format!("{b:02x}")).collect(),
+        start,
+        items: Mutex::default(),
+        suggested: Mutex::default(),
+        changing: Mutex::default(),
+    });
+    let url = format!("http://127.0.0.1:{PORT}");
+    println!("File Sutra is running: {url}  (close this window to stop)");
+    if !args.iter().any(|a| a == "--no-open") {
+        open_browser(&url);
+    }
+    for request in server.incoming_requests() {
+        let app = app.clone();
+        std::thread::spawn(move || handle(&app, request));
+    }
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = run(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}

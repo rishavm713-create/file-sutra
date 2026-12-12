@@ -12,3 +12,12 @@ jobs:
         with:
           python-version: "3.x"
       - run: python test_sorter.py
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release
