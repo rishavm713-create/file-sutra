@@ -18,7 +18,7 @@
   #warn { color: #a33c10; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid #e8e2d9; padding: 8px 0; margin-top: 10px; }
   .stats b { display: block; font: 600 24px Georgia, serif; }
-  canvas { display: block; width: 100%; height: 60vh; min-height: 340px; }
+  canvas { display: block; width: 100%; height: 600px; margin-top: 8px; }
   .item { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee9e1; overflow-wrap: anywhere; }
   .item small { color: #6f6a63; margin-left: auto; text-align: right; max-width: 60%; }
   .list { max-height: 320px; overflow: auto; }
@@ -47,7 +47,7 @@
   <h2>Copies that go to the Trash</h2><div class="list" id="copies"></div>
   <h2>Where each file goes</h2><div class="list" id="moves"></div>
   <h2>Biggest files and installers</h2>
-  <p class="muted">These stay unless you tick them.</p><div class="list" id="big"></div>
+  <p class="muted">These stay unless you tick them.</p><p><button id="junk">Tick unfinished, empty and installers</button></p><div class="list" id="big"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -59,10 +59,11 @@ const post = async (path, body) => {
 };
 const colors = ["#d9531e","#2f8f86","#5566d6","#c73e68","#a98310","#3d913d","#8c4fbf","#2a7fc4","#b96a3c","#6f8420","#b4479d","#5f6c7d","#888","#333","#c99"];
 const START = __START__;
-const short = n => n.split("/").pop();
+const short = n => n.split(/[\\/]/).filter(Boolean).pop() || n;
 const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB";
 const canvas = $("web"), ctx = canvas.getContext("2d");
 let items = [], dots = [], hubs = [], sorted = false;
+
 
 function row(text, note, box) {
   const el = document.createElement("label"), name = document.createElement("span"), small = document.createElement("small");
@@ -81,76 +82,116 @@ const count = () => $("nspace").textContent = mb(trashed().reduce((n, f) => n + 
 
 function show() {
   const copies = items.filter(f => f.action === "trash"), moves = items.filter(f => f.action === "move");
-  const cats = [...new Set(items.map(f => f.cat))];
   $("nfiles").textContent = items.length;
   $("ncopies").textContent = copies.length;
   $("nfolders").textContent = new Set(moves.map(f => f.to)).size;
-  fill("copies", copies.map(f => row(f.path, f.note)), "No exact copies.");
-  fill("moves", moves.map(f => row(f.name, "→ " + f.to)), "Nothing to move.");
+  const some = (list, make) => list.slice(0, 500).map(make)
+    .concat(list.length > 500 ? [`…and ${list.length - 500} more. They are all in the log after sorting.`] : []);
+  fill("copies", some(copies, f => row(f.path, f.note)), "No exact copies.");
+  fill("moves", some(moves, f => row(f.name, "→ " + f.to)), "Nothing to move.");
   const big = items.filter(f => f.action !== "trash").sort((a, b) => b.size - a.size)
     .filter((f, i) => i < 15 || f.note);
   fill("big", big.map(f => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = f.path;
+    box.dataset.junk = f.note ? "1" : "";
     box.onchange = count;
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
   }), "Nothing here.");
   count();
-
-  sorted = false;
-  hubs = cats.map((name, i) => {
-    const a = i / cats.length * Math.PI * 2;
-    return { name, x: Math.cos(a) * .74, y: Math.sin(a) * .74, color: colors[i % colors.length], n: items.filter(f => f.cat === name).length };
-  });
-  let thumbs = 0;
-  const shown = items.slice(0, 1500);
-  dots = shown.map((f, i) => {
-    const hub = hubs[cats.indexOf(f.cat)];
-    const a = i * 2.4, r = Math.sqrt((i + 1) / shown.length) * .46;
-    const b = Math.random() * Math.PI * 2, s = .05 + Math.random() * .13;
-    let img = null;
-    if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
-      img = new Image();
-      img.src = `/thumb?i=${i}&t=__TOKEN__`;
-    }
-    return { hub, img, x: 0, y: 0, mess: [Math.cos(a) * r, Math.sin(a) * r], home: [hub.x + Math.cos(b) * s, hub.y + Math.sin(b) * s] };
-  });
+  build();
 }
 
-function draw() {
+// ---- the stage: a round cloud of files that fly into folder cards ----
+const cache = new Map();
+function tile(color, label, img) {
+  const key = color + label;
+  if (!img && cache.has(key)) return cache.get(key);
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = 48;
+  g.beginPath(); g.roundRect(0, 0, 48, 48, 9); g.clip();
+  if (img) {
+    const side = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
+  } else {
+    g.fillStyle = color; g.fillRect(0, 0, 48, 48);
+    g.fillStyle = "#fff"; g.font = "700 13px -apple-system, Segoe UI, sans-serif"; g.textAlign = "center";
+    g.fillText(label, 24, 29);
+    cache.set(key, c);
+  }
+  return c;
+}
+
+function build() {
+  const names = [...new Set(items.map(f => f.action === "trash" ? "Copies" : f.cat))];
+  hubs = names.map((name, i) => ({ name, color: name === "Copies" ? "#9a948c" : colors[i % colors.length], got: 0, total: 0 }));
+  const shown = items.slice(0, 1200);
+  for (const f of items) hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)].total++;
+  let thumbs = 0;
+  dots = shown.map((f, i) => {
+    const hub = hubs[names.indexOf(f.action === "trash" ? "Copies" : f.cat)];
+    const ext = f.name.includes(".") ? f.name.split(".").pop().slice(0, 4).toUpperCase() : "FILE";
+    const d = { hub, f, a: i * 2.39996, r: Math.sqrt((i + .5) / shown.length), pic: tile(hub.color, ext), go: null };
+    if (/\.(jpe?g|png|gif|webp)$/i.test(f.name) && thumbs++ < 200) {
+      const img = new Image();
+      img.onload = () => d.pic = tile(hub.color, ext, img);
+      img.src = `/thumb?i=${i}&t=__TOKEN__`;
+    }
+    return d;
+  });
+  sorted = false;
+}
+
+function fly() {
+  const now = performance.now(), gap = Math.min(30, 2600 / Math.max(dots.length, 1));
+  dots.forEach((d, i) => d.go = now + i * gap);
+  sorted = true;
+}
+
+function layout(w, h) {
+  const left = Math.ceil(hubs.length / 2), cw = Math.min(230, w * .27);
+  hubs.forEach((hub, i) => {
+    const side = i < left ? 0 : 1, col = side ? hubs.length - left : left;
+    const ch = Math.min(130, (h - 10) / col - 10);
+    const row = side ? i - left : i;
+    hub.box = [side ? w - cw - 2 : 2, (h - col * (ch + 10)) / 2 + row * (ch + 10), cw, ch];
+  });
+  return Math.max(60, Math.min((w - 2 * cw) / 2 - 20, h / 2 - 20));
+}
+
+function draw(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio;
-  if (canvas.width !== w * ratio || canvas.height !== h * ratio) { canvas.width = w * ratio; canvas.height = h * ratio; }
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const at = (x, y) => [w / 2 + x * Math.min(w * .46, h * .8), h / 2 + y * h * .45];
-  const [cx, cy] = at(0, 0);
-  ctx.textAlign = "center";
-  for (const d of dots) {
-    const [tx, ty] = sorted ? d.home : d.mess;
-    d.x += (tx - d.x) * .06;
-    d.y += (ty - d.y) * .06;
-    const [x, y] = at(d.x, d.y), [ax, ay] = sorted ? at(d.hub.x, d.hub.y) : [cx, cy];
-    ctx.strokeStyle = d.hub.color + (dots.length > 300 ? "1c" : "40");
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x, y); ctx.stroke();
-    if (d.img && d.img.complete && d.img.naturalWidth) {
-      const side = Math.min(d.img.naturalWidth, d.img.naturalHeight);
-      ctx.drawImage(d.img, (d.img.naturalWidth - side) / 2, (d.img.naturalHeight - side) / 2, side, side, x - 11, y - 11, 22, 22);
-    } else {
-      ctx.fillStyle = d.hub.color;
-      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
-    }
-  }
-  ctx.font = "600 13px -apple-system";
-  for (const hub of hubs) {
-    const [x, y] = at(hub.x, hub.y), text = `${hub.name} (${hub.n})`, width = ctx.measureText(text).width + 18;
-    ctx.fillStyle = "#fff";
-    ctx.strokeStyle = hub.color;
-    ctx.beginPath(); ctx.roundRect(x - width / 2, y - 13, width, 26, 13); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = hub.color;
-    ctx.fillText(text, x, y + 4);
-  }
   requestAnimationFrame(draw);
+  if (!hubs.length) return;
+  const radius = layout(w, h), cx = w / 2, cy = h / 2, spin = now / 14000;
+  for (const hub of hubs) {
+    const [x, y, cw, ch] = hub.box;
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#e8e2d9";
+    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hub.color; ctx.font = "600 13px -apple-system, Segoe UI, sans-serif";
+    ctx.textAlign = "left"; ctx.fillText(hub.name, x + 10, y + 18);
+    ctx.fillStyle = "#6f6a63"; ctx.textAlign = "right";
+    ctx.fillText(sorted ? `${hub.got} of ${hub.total}` : hub.total, x + cw - 10, y + 18);
+    hub.got = 0;
+  }
+  const size = Math.max(9, Math.min(34, radius * 2.2 / Math.sqrt(dots.length || 1)));
+  for (const d of dots) {
+    const sx = cx + Math.cos(d.a + spin) * d.r * radius, sy = cy + Math.sin(d.a + spin) * d.r * radius;
+    const t = d.go === null ? 0 : Math.min(1, Math.max(0, (now - d.go) / 700));
+    const [bx, by, bw, bh] = d.hub.box, cols = Math.floor((bw - 14) / 17), rows = Math.floor((bh - 26) / 17);
+    if (t === 1) {
+      const n = d.hub.got++;
+      if (n < cols * rows) ctx.drawImage(d.pic, bx + 9 + (n % cols) * 17, by + 26 + Math.floor(n / cols) * 17, 15, 15);
+      continue;
+    }
+    const e = 1 - (1 - t) ** 3, tx = bx + bw / 2, ty = by + bh / 2;
+    const x = sx + (tx - sx) * e, y = sy + (ty - sy) * e - Math.sin(Math.PI * e) * 40, s = size + (15 - size) * e;
+    ctx.drawImage(d.pic, x - s / 2, y - s / 2, s, s);
+  }
 }
 
 const run = fn => () => fn().catch(e => $("status").textContent = e.message);
@@ -167,19 +208,20 @@ async function scan() {
 }
 
 $("scan").onclick = run(scan);
+$("junk").onclick = () => { document.querySelectorAll("#big input[data-junk='1']").forEach(b => b.checked = true); count(); };
 $("sort").onclick = run(async () => {
   const trash = ticked(), n = trashed();
   if (!confirm(`Move ${items.filter(f => f.action === "move").length} files into folders and ${n.length} to the Trash?`)) return;
   $("sort").disabled = true;
   const r = await post("/sort", { trash });
-  sorted = true;
+  fly();
   $("status").textContent = `Done: ${r.moved} files moved. ${mb(r.freed)} is in the Trash, empty it to get the space back.`
     + (r.log ? ` Log: ${r.log}.` : "") + (r.failed.length ? ` Could not move: ${r.failed.join("; ")}` : "");
 });
 $("undo").onclick = run(async () => {
   const r = await post("/undo");
   $("sort").disabled = true;
-  sorted = false;
+  build();
   $("status").textContent = `Put back ${r.restored} files.` + (r.left ? ` ${r.left} could not be put back.` : "");
 });
 
@@ -191,9 +233,9 @@ run(async () => {
     box.type = "checkbox";
     box.value = path;
     box.checked = START.length > 0 || short(path) === "Downloads";
-    label.append(box, " " + (path.startsWith("/Volumes/") ? "Drive: " : "") + short(path));
+    label.append(box, " " + (/^(\/Volumes\/|[A-Z]:\\$)/.test(path) ? "Drive: " : "") + short(path));
     return label;
   }));
 })();
-draw();
+requestAnimationFrame(draw);
 </script>

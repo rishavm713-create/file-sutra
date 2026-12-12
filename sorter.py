@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""File Sorter: tidies folders and external drives on your Mac, after showing you the plan.
+"""File Sorter: tidies folders and external drives on Mac and Windows, after showing you the plan.
 
 Nothing leaves the computer. Files are never deleted: copies and ticked files go to the Trash,
 every move is written to a log on the Desktop, and the last sort can be undone.
@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import webbrowser
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -23,6 +24,8 @@ UNDO = HERE / "undo.json"
 LOG_DIR = Path.home() / "Desktop"
 VOLUMES = Path("/Volumes")
 PORT = 8770
+WINDOWS = os.name == "nt"
+TRASH_NAME = "File Sorter Trash"
 CATEGORIES = {
     "Photos": "jpg jpeg png gif heic webp tif tiff bmp raw cr2 nef arw svg avif",
     "Videos": "mp4 mov m4v avi mkv webm",
@@ -47,6 +50,11 @@ BUNDLES = {".app", ".photoslibrary", ".fcpbundle", ".imovielibrary", ".musiclibr
 PROJECT_FILES = {"package.json", "Cargo.toml", "go.mod", "Makefile", "pyproject.toml"}
 PROJECT_EXTS = {".prproj", ".aep", ".drp", ".xcodeproj", ".sln"}
 DATALESS = 0x40000000  # macOS flag: the file is only in the cloud, reading it would download it
+DATALESS_WIN = 0x400000 | 0x1000  # the same for OneDrive on Windows
+KEEP = {"desktop.ini", "thumbs.db"}
+SHORTCUTS = {".lnk", ".url"}
+SKIP_DIRS = {"$recycle.bin", "system volume information", "windows", "program files",
+             "program files (x86)", "programdata", "appdata", TRASH_NAME.lower()}
 
 
 def category(path):
@@ -59,31 +67,45 @@ def category(path):
 
 
 def check_folder(path):
-    """Only ordinary folders in the home folder or on an external drive."""
+    """Only ordinary folders in the home folder or on another drive."""
     path = Path(path).expanduser().resolve()
     home = Path.home().resolve()
     if not path.is_dir():
         raise ValueError(f"That folder does not exist: {path}")
-    if Path(tempfile.gettempdir()).resolve() not in path.parents and VOLUMES not in path.parents:
+    temp = Path(tempfile.gettempdir()).resolve()
+    other_drive = path.drive != home.drive if WINDOWS else VOLUMES in path.parents
+    if temp not in path.parents and not other_drive:
         if home not in path.parents:
-            raise ValueError("Pick a folder like Downloads, or an external drive.")
+            raise ValueError("Pick a folder like Downloads, or another drive.")
         first = path.relative_to(home).parts[0]
-        if first == "Library" or first.startswith("."):
+        if first in ("Library", "AppData") or first.startswith("."):
             raise ValueError("System and hidden folders are off limits.")
+    if path.name.lower() in SKIP_DIRS:
+        raise ValueError("System folders are off limits.")
     if (path / ".git").exists() or path.suffix.lower() in BUNDLES:
         raise ValueError(f"{path.name} belongs together (a project or app library). Leaving it alone.")
     return path
 
 
+def drives():
+    if WINDOWS:
+        system = Path.home().drive.upper()
+        return [Path(f"{c}:\\") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                if f"{c}:" != system and os.path.exists(f"{c}:\\")]
+    if not VOLUMES.is_dir():
+        return []
+    return [p for p in sorted(VOLUMES.iterdir()) if p.is_dir() and p.resolve() != Path("/")]
+
+
 def places():
     home = Path.home()
-    found = [home / n for n in ("Downloads", "Desktop", "Documents") if (home / n).is_dir()]
-    if VOLUMES.is_dir():
-        found += [p for p in sorted(VOLUMES.iterdir()) if p.is_dir() and p.resolve() != Path("/")]
+    found = [base / n for base in (home, home / "OneDrive") for n in ("Downloads", "Desktop", "Documents")
+             if (base / n).is_dir()]
     icloud = home / "Library/Mobile Documents/com~apple~CloudDocs"
-    warn = ("Your Desktop or Documents sync with iCloud: moving files there also moves them "
-            "on your other devices." if (icloud / "Documents").exists() or (icloud / "Desktop").exists() else "")
-    return {"places": [str(p) for p in found], "warning": warn}
+    synced = (icloud / "Documents").exists() or (icloud / "Desktop").exists() or (home / "OneDrive" / "Desktop").exists()
+    warn = ("Your Desktop or Documents sync online (iCloud or OneDrive): moving files there also "
+            "moves them on your other devices." if synced else "")
+    return {"places": [str(p) for p in found + drives()], "warning": warn}
 
 
 def is_project(folder, names):
@@ -98,45 +120,52 @@ def walk(root, deep):
         if folder != root and is_project(folder, names + dirs):
             dirs.clear()
             continue
-        dirs[:] = [d for d in dirs if deep and not d.startswith(".") and d != "$RECYCLE.BIN"
+        dirs[:] = [d for d in dirs if deep and not d.startswith(".") and d.lower() not in SKIP_DIRS
                    and Path(d).suffix.lower() not in BUNDLES]
         for n in sorted(names):
             p = folder / n
-            if not n.startswith(".") and p.is_file() and not p.is_symlink():
+            if (not n.startswith(".") and n.lower() not in KEEP and p.suffix.lower() not in SHORTCUTS
+                    and p.is_file() and not p.is_symlink()):
                 yield p
 
 
 def online_only(path):
-    return bool(getattr(path.stat(), "st_flags", 0) & DATALESS)
+    st = path.stat()
+    return bool(getattr(st, "st_flags", 0) & DATALESS or getattr(st, "st_file_attributes", 0) & DATALESS_WIN)
 
 
-def digest(path):
+def digest(path, limit=None):
     h = hashlib.sha256()
     with path.open("rb") as f:
-        while chunk := f.read(1 << 20):
+        while chunk := f.read(limit or 1 << 20):
             h.update(chunk)
+            if limit:
+                break
     return h.digest()
+
+
+def grouped(group, key):
+    out = {}
+    for root, p in group:
+        try:
+            if not online_only(p):
+                out.setdefault(key(p), []).append((root, p))
+        except OSError:
+            continue
+    return [g for g in out.values() if len(g) > 1]
 
 
 def duplicates(files):
     """Byte-identical copies, as {copy: the one that stays}. A filed copy beats a loose one."""
-    by_size = {}
-    for root, p in files:
-        by_size.setdefault(p.stat().st_size, []).append((root, p))
     extra = {}
-    for size, group in by_size.items():
-        if size == 0 or len(group) < 2:
+    for same_size in grouped(files, lambda p: p.stat().st_size):
+        if same_size[0][1].stat().st_size == 0:
             continue
-        seen = {}
-        for root, p in sorted(group, key=lambda g: (g[1].parent == g[0], len(g[1].name), g[1].name)):
-            try:
-                if online_only(p):
-                    continue
-                keeper = seen.setdefault(digest(p), p)
-            except OSError:
-                continue
-            if keeper != p and not keeper.samefile(p):
-                extra[p] = keeper
+        for same_start in grouped(same_size, lambda p: digest(p, 1 << 16)):
+            for same in grouped(same_start, digest):
+                same.sort(key=lambda g: (g[1].parent == g[0], len(g[1].name), g[1].name))
+                keeper = same[0][1]
+                extra.update({p: keeper for _, p in same[1:] if not keeper.samefile(p)})
     return extra
 
 
@@ -156,6 +185,8 @@ def plan(roots, deep=False):
             item.update(action="trash", note=f"Exact copy. Keeping {copies[p]}")
         elif p.suffix.lower() in PARTIAL:
             item["note"] = "Unfinished download"
+        elif size == 0:
+            item["note"] = "Empty file"
         elif p.parent == root:
             item.update(action="move", to=str(root / cat))
         if not item["note"] and cat == "Installers":
@@ -173,7 +204,11 @@ def free_name(target):
 
 
 def trash_for(path):
-    """The Trash on the same disk, so it shows in Finder and nothing is copied across drives."""
+    """A Trash on the same disk, so nothing is copied across drives and nothing is deleted for good."""
+    if WINDOWS:
+        # USB drives have no Recycle Bin, so deleting there would be permanent: use a folder instead
+        home = Path.home()
+        return (home if path.drive == home.drive else Path(path.anchor)) / TRASH_NAME
     if VOLUMES in path.parents:
         drive = VOLUMES / path.relative_to(VOLUMES).parts[0]
         return drive / ".Trashes" / str(os.getuid())
@@ -186,13 +221,13 @@ def move(src, dst_dir, log):
     shutil.move(str(src), str(dst))
     log.append([str(src), str(dst)])
     # saved after every file so Undo still works if a later move fails
-    UNDO.write_text(json.dumps(log))
+    UNDO.write_text(json.dumps(log), encoding="utf-8")
 
 
 def apply(items, extra_trash=(), trash_dir=None):
     """Carry out the plan the user saw. extra_trash: files the user ticked."""
     log, failed, freed = [], [], 0
-    log_file = LOG_DIR / f"cleanup-log-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+    log_file = (LOG_DIR if LOG_DIR.is_dir() else Path.home()) / f"cleanup-log-{time.strftime('%Y%m%d-%H%M%S')}.txt"
     ticked = set(extra_trash)
     for item in items:
         src = Path(item["path"])
@@ -207,7 +242,7 @@ def apply(items, extra_trash=(), trash_dir=None):
             failed.append(f"{src.name}: {e.strerror or e}")
             continue
         freed += item["size"] if binned else 0
-        with log_file.open("a") as f:
+        with log_file.open("a", encoding="utf-8") as f:
             f.write(f"{'TRASHED' if binned else 'MOVED'}\t{log[-1][0]}\t->\t{log[-1][1]}\n")
     return {"moved": len(log), "failed": failed, "freed": freed, "log": str(log_file) if log else ""}
 
@@ -215,7 +250,7 @@ def apply(items, extra_trash=(), trash_dir=None):
 def undo():
     if not UNDO.exists():
         raise ValueError("Nothing to undo.")
-    log, left = json.loads(UNDO.read_text()), []
+    log, left = json.loads(UNDO.read_text(encoding="utf-8")), []
     for src, dst in reversed(log):
         src, dst = Path(src), Path(dst)
         try:
@@ -229,7 +264,7 @@ def undo():
         if parent.name in OURS and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
     if left:
-        UNDO.write_text(json.dumps(left[::-1]))
+        UNDO.write_text(json.dumps(left[::-1]), encoding="utf-8")
     else:
         UNDO.unlink()
     return {"restored": len(log) - len(left), "left": len(left)}
@@ -257,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply(404, {"error": "Not found"})
         if url.path == "/":
-            page = (HERE / "index.html").read_text()
+            page = (HERE / "index.html").read_text(encoding="utf-8")
             page = page.replace("__TOKEN__", self.token).replace("__START__", json.dumps(self.start).replace("<", "\\u003c"))
             return self.reply(200, page, "text/html; charset=utf-8")
         if url.path == "/thumb" and query.get("t") == [self.token]:
@@ -296,13 +331,28 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def png(top, bottom, size=64):
+    """A small gradient picture for the demo, made without any library."""
+    rows = b"".join(b"\0" + bytes(int(a + (z - a) * y / size) for a, z in zip(top, bottom)) * size for y in range(size))
+    def chunk(kind, data):
+        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+    head = size.to_bytes(4, "big") * 2 + bytes([8, 2, 0, 0, 0])
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
 def demo_folder():
-    folder = Path(tempfile.mkdtemp(prefix="sorter-demo-"))
-    exts = "jpg png mp4 mp3 pdf docx xlsx pptx zip dmg psd py ttf xyz".split()
-    for i in range(90):
+    folder = Path(tempfile.mkdtemp(prefix="sorter-demo-")) / "Downloads"
+    folder.mkdir()
+    rgb = lambda n: (n * 67 % 200 + 40, n * 131 % 200 + 40, n * 29 % 200 + 40)
+    for i in range(150):
+        name = ["holiday", "Screenshot", "portrait"][i % 3]
+        (folder / f"{name}-{i:03}.png").write_bytes(png(rgb(i), rgb(i + 3)))
+    exts = "mp4 mp3 pdf docx xlsx pptx zip dmg psd py ttf xyz".split()
+    for i in range(96):
         ext = exts[i % len(exts)]
         (folder / f"sample-{i:02}.{ext}").write_bytes(f"{i}".encode() * (i + 1) * 500)
-    shutil.copy(folder / "sample-04.pdf", folder / "sample-04 (copy).pdf")
+    shutil.copy(folder / "sample-02.pdf", folder / "sample-02 (copy).pdf")
+    (folder / "setup.crdownload").write_text("half")
     return folder
 
 

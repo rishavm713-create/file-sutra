@@ -1,7 +1,11 @@
 # File Sorter
 
-Tidies a folder, a pendrive, an SSD or a hard disk on your Mac. It shows the whole plan first,
+Tidies a folder, a pendrive, an SSD or a hard disk on Mac or Windows. It shows the whole plan first,
 moves nothing until you say yes, and draws your files flying into their folders.
+
+![Demo](docs/demo.gif)
+
+[Video (MP4)](docs/demo.mp4), recorded on made-up sample files.
 
 No AI, no account, no upload. Plain Python, nothing to install beyond Python 3.
 
@@ -17,11 +21,16 @@ python3 file-sorter/sorter.py
 A page opens in your browser. Tick folders or drives, press **Show me the plan**, read it,
 then press **Yes, do this**. Try it on sample files first with `python3 sorter.py --demo`.
 
+On Windows you can also double-click `Open File Sorter.bat`. On a Mac, double-click
+`Open File Sorter.command`.
+
 ## What it does
 
 - Sorts loose files into Photos, Screenshots, Invoices, Videos, PDFs, Documents and more.
 - Finds exact copies (same size, then SHA-256). Similar names do not count.
-- Sends copies, and anything you tick, to the Trash on the same disk. Nothing is deleted for good.
+- Removes copies, and anything you tick, without deleting for good: on a Mac they go to the Trash;
+  on Windows they go to a `File Sorter Trash` folder on the same drive (USB drives have no Recycle Bin).
+  Check it, then delete it yourself.
 - Lists your biggest files and old installers. They stay unless you tick them.
 - Keeps both files when two have the same name (adds a number).
 - Writes every move to `cleanup-log-….txt` on your Desktop, and can undo the last sort.
@@ -32,10 +41,10 @@ Space comes back only after you empty the Trash (with the drive still connected)
 
 ## Limits
 
-- Mac only.
+- Windows is covered by automatic tests of the file logic; the screen has only been tried on a Mac.
 - Sorts by file type and name. It does not look inside your photos.
 - Subfolders are checked for copies if you ask, but never rearranged.
-- NTFS (Windows format) drives are read-only on a Mac, so they cannot be sorted.
+- NTFS (Windows format) drives are read-only on a Mac: sort those on Windows.
 - Moving a file that another app links to (for example video in an editing project) breaks the link.
   Check the plan before you say yes, and keep a backup of anything important.
 
