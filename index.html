@@ -98,7 +98,7 @@ function show() {
   };
   fill("safe", safe.map(line), "Nothing to clean up.");
   fill("check", rest.map(line), "Nothing here.");
-  fill("moves", moves.map(f => row(f.name, "→ " + f.to, check(f, true))), "Nothing to move.");
+  fill("moves", moves.map(f => row(f.path, "→ " + f.to, check(f, false))), "Nothing to move.");
   $("ncheck").textContent = `${rest.length} items`;
   count();
   build();
