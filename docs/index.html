@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Sutra: free file organizer and disk cleaner for Mac and Windows</title>
+<meta name="description" content="Free, open-source file organizer for Mac and Windows. Organise your Downloads folder, find duplicate files and free up storage. Stays on your computer.">
+<link rel="canonical" href="https://rishavm713-create.github.io/file-sutra/">
+<meta property="og:title" content="File Sutra: organise your files and free up space">
+<meta property="og:description" content="Free, open-source file organizer and disk cleaner for Mac and Windows.">
+<meta property="og:image" content="https://rishavm713-create.github.io/file-sutra/cover.png">
+<meta property="og:url" content="https://rishavm713-create.github.io/file-sutra/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"File Sutra","operatingSystem":"macOS, Windows","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://rishavm713-create.github.io/file-sutra/"}</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #fbfbfd; color: #1d1d1f; }
+  main { max-width: 860px; margin: 0 auto; padding: 64px 24px; text-align: center; }
+  h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.1; letter-spacing: -.022em; margin: 0 0 12px; }
+  h2 { font-size: 28px; margin: 56px 0 12px; }
+  p { color: #515154; }
+  img { width: 100%; border-radius: 18px; margin-top: 24px; }
+  a.button { display: inline-block; background: #0071e3; color: #fff; text-decoration: none; border-radius: 980px; padding: 12px 28px; margin: 8px 6px; }
+  a { color: #0066cc; }
+  pre { text-align: left; background: #111114; color: #f5f5f7; border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 14px; }
+  section { text-align: left; }
+  section h2 { text-align: center; }
+</style>
+<main>
+  <h1>Organise your files.<br>Free up space.</h1>
+  <p>File Sutra is a free, open-source file organizer and disk cleaner for Mac and Windows. No account, no upload.</p>
+  <a class="button" href="https://github.com/rishavm713-create/file-sutra/releases/latest">Download</a>
+  <a class="button" href="https://github.com/rishavm713-create/file-sutra">View on GitHub</a>
+  <img src="demo.gif" alt="File Sutra moving files from a cloud into type folders">
+  <section>
+    <h2>Install in one command</h2>
+    <p>You need <a href="https://www.python.org/downloads/">Python 3</a>. Mac, in Terminal:</p>
+    <pre>curl -fsSL https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.sh | bash</pre>
+    <p>Windows, in PowerShell:</p>
+    <pre>irm https://raw.githubusercontent.com/rishavm713-create/file-sutra/main/install.ps1 | iex</pre>
+    <h2>How do I organise a messy Downloads folder?</h2>
+    <p>Open File Sutra. It scans, then sorts the loose files in Downloads and Desktop into folders by type, inside those same folders, <strong>without asking first</strong>. Undo puts them back.</p>
+    <h2>How do I find duplicate files?</h2>
+    <p>File Sutra lists byte-for-byte copies (same size, then SHA-256). Similar names do not count.</p>
+    <h2>How do I free up storage safely?</h2>
+    <p>It lists caches, unfinished downloads, old installers and copies with a reason for each. Clearly safe ones start ticked. Nothing goes to the Trash until you press Free up and confirm, and space returns when you empty the Trash.</p>
+    <h2>Limits</h2>
+    <p>It sorts by file type and name and does not read what is inside your files. The Windows file logic is tested automatically; the Windows screen has not been tried on a real PC.</p>
+  </section>
+</main>
+</html>
