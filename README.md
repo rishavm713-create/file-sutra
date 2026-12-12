@@ -52,6 +52,15 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 > It starts working as soon as it opens: loose files are moved into folders and messy names are tidied.
 > **Undo** puts them back.
 
+## New in 1.5: it knows where things belong
+
+- **Series and films** get their own folders inside Movies or Videos (`S01E02` names; large 1080p files).
+- **Books, resumes, invoices, IDs and certificates** are grouped inside Documents.
+- **Photos, videos, music and documents** move from Downloads and Desktop to their home folders.
+- **Search box:** find a book or document by name (on a Mac, also by the words inside it).
+
+Folders you made yourself are left as they are, and Undo puts everything back.
+
 ## What it does
 
 | | |

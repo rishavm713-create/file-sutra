@@ -28,6 +28,13 @@
   .list { max-height: 320px; overflow: auto; }
   .row { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
   .muted { color: #6e6e73; margin: 4px 0 10px; }
+  #find { width: min(560px, 92%); margin: 14px auto; }
+  #q { width: 100%; box-sizing: border-box; padding: 11px 16px; border: 1px solid #d2d2d7; border-radius: 12px; font: inherit; outline-color: #0071e3; }
+  #hits:empty { display: none; }
+  #hits { text-align: left; margin-top: 6px; }
+  .hit { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 10px; color: inherit; font: inherit; overflow-wrap: anywhere; }
+  .hit:hover { background: #f0f0f3; }
+  .hit small { display: block; color: #86868b; }
 </style>
 <main class="empty" id="main">
   <h1 id="title">File Sutra</h1>
@@ -35,12 +42,13 @@
   <button id="scan" hidden>Scan</button>
   <button id="sort" hidden>Clean up</button>
   <button id="undo" class="link" hidden>Undo last clean-up</button>
+  <form id="find"><input id="q" type="search" placeholder="Find a book, film or document…" aria-label="Find a file"><div class="list" id="hits"></div></form>
   <canvas id="web"></canvas>
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
     <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Messy names are fixed by themselves. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
-  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in your folders and drives go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
+  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Series, films, books, resumes, invoices and IDs get their own folders. Photos, videos, music and documents go to their home folders.</p><div class="list" id="moves"></div></details>
   </div>
 </main>
 <script>
@@ -226,6 +234,24 @@ function offer() {
   $("sort").disabled = false;
   $("sort").textContent = `Free up ${mb(size)}`;
 }
+
+// Enter searches; a click on a result shows the file in its folder
+$("find").onsubmit = async e => {
+  e.preventDefault();
+  if (!$("q").value.trim()) return $("hits").replaceChildren();
+  $("hits").textContent = "Searching…";
+  const { hits } = await post("/search", { q: $("q").value });
+  $("hits").replaceChildren(...hits.map((f, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "hit";
+    const where = document.createElement("small");
+    where.textContent = `${f.path.slice(0, -f.name.length - 1)} · ${mb(f.size)}`;
+    b.append(f.name, where);
+    b.onclick = () => post("/reveal", { i });
+    return b;
+  }));
+  if (!hits.length) $("hits").textContent = "Nothing found.";
+};
 
 $("scan").onclick = run(async () => {
   $("scan").hidden = true;

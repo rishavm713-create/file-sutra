@@ -17,6 +17,7 @@ struct App {
     items: Mutex<Vec<Item>>,
     suggested: Mutex<Vec<Suggestion>>,
     changing: Mutex<()>, // one sort, rename or undo at a time
+    found: Mutex<Vec<String>>, // what the last search listed
     seen: Mutex<Option<Instant>>, // last sign of life from the window
 }
 
@@ -92,6 +93,19 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
             // what is still where it was can be offered again
             app.items.lock().unwrap().retain(|i| Path::new(&i.path).exists());
             to_value(result)?
+        }
+        "/search" => {
+            let hits = search(data.get("q").and_then(Value::as_str).unwrap_or(""));
+            *app.found.lock().unwrap() = hits.iter().map(|h| h.path.clone()).collect();
+            json!({ "hits": hits })
+        }
+        "/reveal" => {
+            // only a file the last search listed, so the page cannot name any path
+            let at = data.get("i").and_then(Value::as_u64).unwrap_or(u64::MAX) as usize;
+            if let Some(path) = app.found.lock().unwrap().get(at) {
+                reveal(path)?;
+            }
+            json!({})
         }
         "/undo" => {
             let _one = app.changing.lock().unwrap();
@@ -214,6 +228,7 @@ fn run(args: &[String]) -> Result<()> {
         suggested: Mutex::default(),
         changing: Mutex::default(),
         seen: Mutex::default(),
+        found: Mutex::default(),
     });
     if args.iter().any(|a| a == "--app") {
         let app = app.clone();

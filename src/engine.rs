@@ -763,6 +763,209 @@ fn stays(root: &Path, cat: &str) -> bool {
     cat == "Other" || cat == own
 }
 
+// ---- smart homes: films and series together, papers by what they are, media in its own folder ----
+
+fn words(name: &str) -> Vec<&str> {
+    name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect()
+}
+
+/// "S01E02": the season and episode mark of a series.
+fn episode(word: &str) -> bool {
+    let w = word.to_ascii_lowercase();
+    let digits = |p: &str, most: usize| !p.is_empty() && p.len() <= most && p.bytes().all(|b| b.is_ascii_digit());
+    w.strip_prefix('s').and_then(|r| r.split_once('e')).is_some_and(|(a, b)| digits(a, 2) && digits(b, 3))
+}
+
+/// The folder a video belongs in below the videos folder: a show, the films, or the folder itself.
+fn film_folder(name: &str, size: u64, films: &str) -> PathBuf {
+    let all = words(stem(name));
+    if let Some(at) = all.iter().position(|w| episode(w)) {
+        let show = all[..at].join(" ");
+        return if show.is_empty() { "Series".into() } else { Path::new("Series").join(show) };
+    }
+    let quality = all.iter().any(|w| one_of(&["480p", "720p", "1080p", "2160p", "bluray", "brrip", "webrip", "hdrip", "dvdrip", "x264", "x265", "hevc"], &w.to_lowercase()));
+    // a short "480p" clip is not a film: it has to be big too
+    if quality && size > 300_000_000 { films.into() } else { PathBuf::new() }
+}
+
+/// The group an important paper belongs to, judged by its name.
+fn paper_group(name: &str) -> Option<&'static str> {
+    let low = name.to_lowercase();
+    let all = words(&low);
+    let has = |set: &[&str]| all.iter().any(|w| set.contains(w));
+    let ext = suffix(&low);
+    if has(&["passport", "aadhaar", "aadhar", "pancard", "marksheet", "certificate", "voter"]) || low.contains("pan card") || low.contains("driving licen") {
+        Some("IDs and Certificates")
+    } else if has(&["resume", "cv", "biodata"]) || low.contains("curriculum vitae") {
+        Some("Resumes")
+    } else if has(&["invoice", "receipt", "bill"]) {
+        Some("Invoices")
+    } else if ext == ".epub" || has(&["book", "ebook", "edition", "libgen", "oceanofpdf"]) || low.contains("z-lib") || low.contains("anna's archive") {
+        Some("Books")
+    } else {
+        None
+    }
+}
+
+/// Where this file belongs, and whether its name said so. None: leave the plain rules to it.
+fn belongs(path: &Path, size: u64) -> Option<(PathBuf, bool)> {
+    let home = resolve(&home());
+    // files of the home folder go to its folders; a drive keeps its own
+    let base = if within(path, &home) { home } else { drives().into_iter().find(|d| within(path, d))? };
+    let videos = match (base.join("Movies").is_dir(), base.join("Videos").is_dir()) {
+        (true, false) => "Movies",
+        (false, true) => "Videos",
+        _ => if WINDOWS { "Videos" } else { "Movies" },
+    };
+    let name = name_of(path);
+    let cat = category(path);
+    let settled = |dir: &str| within(path, &base.join(dir));
+    // notes older versions left lying around
+    if name.starts_with("cleanup-log-") && name.ends_with(".txt") {
+        return Some((resolve(&self::home()).join("FileSutra").join("logs"), true));
+    }
+    let paper = matches!(cat, "PDFs" | "Documents" | "Invoices") || (cat == "Photos" && paper_group(&name) == Some("IDs and Certificates"));
+    if paper {
+        if let Some(group) = paper_group(&name) {
+            return Some((base.join("Documents").join(group), true));
+        }
+    }
+    match cat {
+        "Videos" => {
+            let inside = film_folder(&name, size, if videos == "Movies" { "Films" } else { "Movies" });
+            let named = !inside.as_os_str().is_empty();
+            if !named && settled(videos) {
+                return None;
+            }
+            Some((base.join(videos).join(inside), named))
+        }
+        "Photos" if !settled("Pictures") => Some((base.join("Pictures"), true)),
+        "Screenshots" if !settled("Pictures") => Some((base.join("Pictures").join(cat), false)),
+        "Audio" if !settled("Music") => Some((base.join("Music"), true)),
+        "PDFs" | "Documents" | "Sheets" | "Slides" if !settled("Documents") => {
+            let folder = if cat == "Documents" { "Notes" } else { cat };
+            Some((base.join("Documents").join(folder), false))
+        }
+        _ => None,
+    }
+}
+
+/// Re-aims the moves of loose files, and looks once inside the folders File Sutra made earlier.
+fn smart(items: &mut Vec<Item>, tidy: &[PathBuf], keep: &[PathBuf], linked: &HashSet<String>, named: &mut HashSet<String>) {
+    let mut seen: HashSet<String> = items.iter().map(|i| i.path.clone()).collect();
+    let mut more = vec![];
+    for root in tidy {
+        for (cat, _) in CATEGORIES {
+            let folder = root.join(cat);
+            let Some(inside) = entries(&folder) else { continue };
+            if is_project(&inside) || is_protected(&folder, keep) {
+                continue;
+            }
+            for f in walk(&folder, false, keep) {
+                if seen.insert(text(&f.path)) {
+                    more.push(item(&f.path, root, f.size, category(&f.path), "stay", ""));
+                }
+            }
+        }
+    }
+    items.append(&mut more);
+    for it in items.iter_mut() {
+        let path = Path::new(&it.path);
+        if it.action == "trash" || it.action == "empty" || it.size == 0 || one_of(PARTIAL, &ext_of(path)) || linked.contains(&it.root) {
+            continue;
+        }
+        // only loose files, or ones in a folder of ours: folders the owner made stay as they are
+        let root = Path::new(&it.root);
+        let loose = path.parent() == Some(root);
+        let in_ours = path.parent().is_some_and(|p| p.parent() == Some(root) && ours(&name_of(p)));
+        if !tidy.iter().any(|t| t == root) || !(loose || in_ours) {
+            continue;
+        }
+        let Some((to, by_name)) = belongs(path, it.size) else { continue };
+        if path.parent() == Some(to.as_path()) {
+            it.action = "stay".into();
+            continue;
+        }
+        (it.action, it.to) = ("move".into(), text(&to));
+        if by_name {
+            named.insert(it.path.clone());
+        }
+    }
+}
+
+// ---- search ----
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Hit {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+}
+
+/// Finds files by the words in their name; on a Mac the words inside documents count too.
+pub fn search(query: &str) -> Vec<Hit> {
+    let wanted: Vec<String> = query.to_lowercase().split_whitespace().map(String::from).collect();
+    if wanted.is_empty() {
+        return vec![];
+    }
+    let home = resolve(&home());
+    let mut places = vec![home.clone()];
+    places.extend(drives());
+    let secret = |p: &Path| p.strip_prefix(&home).unwrap_or(p).components().any(|c| {
+        let n = c.as_os_str().to_string_lossy().into_owned();
+        n.starts_with('.') || n == "Library" || secret_name(&n)
+    }) || one_of(IMPORTANT, &ext_of(p));
+    let named = |p: &Path| {
+        let n = name_of(p).to_lowercase();
+        wanted.iter().all(|w| n.contains(w.as_str()))
+    };
+    let mut found: Vec<PathBuf> = vec![];
+    // Spotlight already has an index, so this answers at once
+    if cfg!(target_os = "macos") {
+        for place in &places {
+            if let Ok(out) = std::process::Command::new("mdfind").arg("-onlyin").arg(place).arg(query).output() {
+                found.extend(String::from_utf8_lossy(&out.stdout).lines().take(2000).map(PathBuf::from));
+            }
+        }
+    }
+    if found.is_empty() {
+        let keep = kept();
+        for place in &places {
+            found.extend(walk(place, true, &keep).into_iter().map(|f| f.path).filter(|p| named(p)));
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut hits: Vec<(bool, SystemTime, Hit)> = found.into_iter()
+        .filter(|p| !secret(p) && seen.insert(p.clone()))
+        .filter_map(|p| {
+            let meta = fs::metadata(&p).ok().filter(|m| m.is_file())?;
+            let hit = Hit { path: text(&p), name: name_of(&p), size: meta.len() };
+            Some((named(&p), meta.modified().unwrap_or(UNIX_EPOCH), hit))
+        })
+        .collect();
+    hits.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
+    hits.into_iter().take(60).map(|h| h.2).collect()
+}
+
+/// Shows the file in Finder or Explorer. It is never opened or run.
+pub fn reveal(path: &str) -> Result<()> {
+    let mut command = if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("open");
+        c.arg("-R").arg(path);
+        c
+    } else if WINDOWS {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(format!("/select,{path}"));
+        c
+    } else {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(Path::new(path).parent().unwrap_or(Path::new("/")));
+        c
+    };
+    command.status()?;
+    Ok(())
+}
+
 /// One scan for everything: what can be cleaned, and how Downloads and Desktop would be tidied.
 /// Only clearly safe things are marked "tick". Nothing changes until the user confirms.
 pub fn auto(only: Option<&Path>) -> Result<Scan> {
@@ -808,13 +1011,17 @@ pub fn scan(only: Option<&Path>, whole: bool) -> Result<Scan> {
             Some(_) => {}
         }
     }
+    let mut named = HashSet::new();
+    if only.is_none() {
+        smart(&mut result.items, &tidy, &keep, &linked, &mut named);
+    }
     // no folder for a file or two, and no "Other" folder: they stay where they are
     if only.is_none() {
         let mut count: HashMap<(String, String), usize> = HashMap::new();
         for i in result.items.iter().filter(|i| i.action == "move") {
             *count.entry((i.to.clone(), i.cat.clone())).or_default() += 1;
         }
-        for i in result.items.iter_mut().filter(|i| i.action == "move") {
+        for i in result.items.iter_mut().filter(|i| i.action == "move" && !named.contains(&i.path)) {
             let few = count[&(i.to.clone(), i.cat.clone())] < 3 && !Path::new(&i.to).exists();
             if few || i.cat == "Other" {
                 i.action = "stay".into();
@@ -997,8 +1204,9 @@ pub struct Applied {
 pub fn apply(items: &[Item], trash: &[String], trash_dir: Option<&Path>, skip: &[String]) -> Result<Applied> {
     let journal = new_journal()?;
     let mut done = Applied { moved: 0, failed: vec![], freed: 0, log: String::new() };
-    let mut log_dir = config(|c| &c.log_dir, "Desktop");
-    if !log_dir.is_dir() {
+    // not on the Desktop: the app keeps its own notes with its own files
+    let mut log_dir = config(|c| &c.log_dir, "FileSutra/logs");
+    if fs::create_dir_all(&log_dir).is_err() {
         log_dir = home();
     }
     let log_file = log_dir.join(format!("cleanup-log-{}.txt", Local::now().format("%Y%m%d-%H%M%S")));
@@ -1310,4 +1518,25 @@ pub fn rename(suggestions: &[Suggestion], chosen: &[String]) -> Result<Renamed> 
         }
     }
     Ok(done)
+}
+
+#[cfg(test)]
+mod smart_tests {
+    use super::*;
+
+    #[test]
+    fn names_that_decide_a_folder() {
+        assert_eq!(film_folder("Dark.S01E02.1080p.mkv", 1, "Films"), Path::new("Series").join("Dark"));
+        assert_eq!(film_folder("Inception.2010.1080p.BluRay.mp4", 900_000_000, "Films"), PathBuf::from("Films"));
+        assert_eq!(film_folder("clip 1920x1080.mp4", 1, "Films"), PathBuf::new());
+        assert_eq!(film_folder("Third wave explained (2021) 480p.mp4", 40_000_000, "Films"), PathBuf::new());
+        assert_eq!(film_folder("tz-reel-9x16-39s.mp4", 1, "Films"), PathBuf::new());
+        assert_eq!(film_folder("IMG_4411.mov", 900_000_000, "Films"), PathBuf::new());
+        assert_eq!(paper_group("Rishav_CV.pdf"), Some("Resumes"));
+        assert_eq!(paper_group("aadhaar-card.jpg"), Some("IDs and Certificates"));
+        assert_eq!(paper_group("Clean Code 2nd Edition.pdf"), Some("Books"));
+        assert_eq!(paper_group("electricity bill march.pdf"), Some("Invoices"));
+        assert_eq!(paper_group("license.txt"), None);
+        assert_eq!(paper_group("notes.pdf"), None);
+    }
 }
