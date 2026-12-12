@@ -57,7 +57,7 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 - **Series and films** get their own folders inside Movies or Videos (`S01E02` names; large 1080p files).
 - **Books, resumes, invoices, IDs and certificates** are grouped inside Documents.
 - **Photos, videos, music and documents** move from Downloads and Desktop to their home folders.
-- **Search box:** find a book or document by name (on a Mac, also by the words inside it).
+- **Instant search:** results as you type, filtered by type, with a preview button. Press Enter on a Mac to search inside documents.
 
 Folders you made yourself are left as they are, and Undo puts everything back.
 

@@ -902,49 +902,120 @@ pub struct Hit {
     pub size: u64,
 }
 
-/// Finds files by the words in their name; on a Mac the words inside documents count too.
-pub fn search(query: &str) -> Vec<Hit> {
+type Indexed = (PathBuf, u64, u64); // path, size, seconds since 1970
+
+// File Sutra's own list of every file, so a search answers while you type
+static INDEX: RwLock<Vec<Indexed>> = RwLock::new(Vec::new());
+
+fn places_to_search() -> Vec<PathBuf> {
+    let mut places = vec![resolve(&home())];
+    places.extend(drives());
+    places
+}
+
+fn index_file() -> PathBuf {
+    config(|c| &c.log_dir, "FileSutra/logs").join("index.json")
+}
+
+/// Reads the list saved last time, so search works the moment the app opens.
+pub fn load_index() {
+    if let Ok(saved) = fs::read(index_file()).map_err(|_| ()).and_then(|b| serde_json::from_slice(&b).map_err(|_| ())) {
+        *INDEX.write().unwrap() = saved;
+    }
+}
+
+/// Walks the disks again and saves the list. Reads names, sizes and dates only.
+pub fn refresh_index() -> usize {
+    let keep = kept();
+    let fresh: Vec<Indexed> = places_to_search().iter()
+        .flat_map(|p| walk(p, true, &keep))
+        .map(|f| {
+            let when = fs::metadata(&f.path).and_then(|m| m.modified()).ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+            (f.path, f.size, when)
+        })
+        .collect();
+    let file = index_file();
+    if let (Some(dir), Ok(body)) = (file.parent(), serde_json::to_vec(&fresh)) {
+        let _ = fs::create_dir_all(dir).and_then(|_| fs::write(&file, body));
+    }
+    let count = fresh.len();
+    *INDEX.write().unwrap() = fresh;
+    count
+}
+
+fn of_kind(path: &Path, kind: &str) -> bool {
+    match kind {
+        "" => true,
+        "Documents" => matches!(category(path), "PDFs" | "Documents" | "Sheets" | "Slides" | "Invoices"),
+        "Photos" => matches!(category(path), "Photos" | "Screenshots"),
+        other => category(path) == other,
+    }
+}
+
+/// Finds files by words in their name or folder. `deep` also asks a Mac to look inside documents.
+pub fn search(query: &str, kind: &str, deep: bool) -> Vec<Hit> {
     let wanted: Vec<String> = query.to_lowercase().split_whitespace().map(String::from).collect();
     if wanted.is_empty() {
         return vec![];
     }
     let home = resolve(&home());
-    let mut places = vec![home.clone()];
-    places.extend(drives());
     let secret = |p: &Path| p.strip_prefix(&home).unwrap_or(p).components().any(|c| {
         let n = c.as_os_str().to_string_lossy().into_owned();
         n.starts_with('.') || n == "Library" || secret_name(&n)
     }) || one_of(IMPORTANT, &ext_of(p));
-    let named = |p: &Path| {
-        let n = name_of(p).to_lowercase();
-        wanted.iter().all(|w| n.contains(w.as_str()))
+    let has_all = |text: &str| wanted.iter().all(|w| text.contains(w.as_str()));
+    // 2: the name says it, 1: the folder helps to say it, 0: only the words inside
+    let rank = |p: &Path| match () {
+        _ if has_all(&name_of(p).to_lowercase()) => 2,
+        _ if has_all(&text(p.strip_prefix(&home).unwrap_or(p)).to_lowercase()) => 1,
+        _ => 0,
     };
-    let mut found: Vec<PathBuf> = vec![];
-    // Spotlight already has an index, so this answers at once
-    if cfg!(target_os = "macos") {
-        for place in &places {
+    if INDEX.read().unwrap().is_empty() {
+        refresh_index();
+    }
+    let mut found: Vec<(u8, u64, &Path, u64)> = vec![];
+    let index = INDEX.read().unwrap();
+    for (path, size, when) in index.iter() {
+        let r = rank(path);
+        if r > 0 && of_kind(path, kind) && !secret(path) {
+            found.push((r, *when, path, *size));
+        }
+    }
+    let mut inside = vec![];
+    if deep && cfg!(target_os = "macos") {
+        for place in places_to_search() {
             if let Ok(out) = std::process::Command::new("mdfind").arg("-onlyin").arg(place).arg(query).output() {
-                found.extend(String::from_utf8_lossy(&out.stdout).lines().take(2000).map(PathBuf::from));
+                inside.extend(String::from_utf8_lossy(&out.stdout).lines().take(500).map(PathBuf::from));
             }
         }
     }
-    if found.is_empty() {
-        let keep = kept();
-        for place in &places {
-            found.extend(walk(place, true, &keep).into_iter().map(|f| f.path).filter(|p| named(p)));
+    let mut seen: HashSet<&Path> = found.iter().map(|f| f.2).collect();
+    for p in &inside {
+        if let Ok(meta) = fs::metadata(p) {
+            if meta.is_file() && of_kind(p, kind) && !secret(p) && seen.insert(p) {
+                let when = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+                found.push((rank(p), when, p, meta.len()));
+            }
         }
     }
-    let mut seen = HashSet::new();
-    let mut hits: Vec<(bool, SystemTime, Hit)> = found.into_iter()
-        .filter(|p| !secret(p) && seen.insert(p.clone()))
-        .filter_map(|p| {
-            let meta = fs::metadata(&p).ok().filter(|m| m.is_file())?;
-            let hit = Hit { path: text(&p), name: name_of(&p), size: meta.len() };
-            Some((named(&p), meta.modified().unwrap_or(UNIX_EPOCH), hit))
-        })
-        .collect();
-    hits.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
-    hits.into_iter().take(60).map(|h| h.2).collect()
+    found.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
+    found.into_iter()
+        .filter(|f| f.2.is_file()) // gone since the list was made
+        .take(60)
+        .map(|f| Hit { path: text(f.2), name: name_of(f.2), size: f.3 })
+        .collect()
+}
+
+/// Quick Look on a Mac: a preview, the file is not opened for editing.
+pub fn preview(path: &str) -> Result<()> {
+    if cfg!(target_os = "macos") {
+        std::process::Command::new("qlmanage").arg("-p").arg(path)
+            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn()?;
+        Ok(())
+    } else {
+        reveal(path)
+    }
 }
 
 /// Shows the file in Finder or Explorer. It is never opened or run.

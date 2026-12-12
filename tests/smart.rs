@@ -43,6 +43,11 @@ fn files_go_to_their_right_home() {
     ] {
         assert!(home.join(wanted).is_file(), "{wanted}");
     }
+    assert!(refresh_index() > 0);
+    let hits = search("rishav cv", "Documents", false);
+    assert!(hits.len() == 1 && hits[0].name == "Rishav CV.pdf");
+    assert!(search("series dark", "", false).len() == 1, "folder words count too");
+    assert!(search("rishav cv", "Videos", false).is_empty());
     let id = history().unwrap()[0].id.clone();
     undo(&id).unwrap();
     assert!(home.join("Downloads/PDFs/Rishav CV.pdf").is_file() && home.join("Desktop/beach.jpg").is_file());

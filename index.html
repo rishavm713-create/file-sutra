@@ -32,7 +32,14 @@
   #q { width: 100%; box-sizing: border-box; padding: 11px 16px; border: 1px solid #d2d2d7; border-radius: 12px; font: inherit; outline-color: #0071e3; }
   #hits:empty { display: none; }
   #hits { text-align: left; margin-top: 6px; }
-  .hit { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 10px; color: inherit; font: inherit; overflow-wrap: anywhere; }
+  #kinds { display: flex; gap: 6px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  #kinds[hidden] { display: none; }
+  #kinds button { border: 1px solid #d2d2d7; background: none; border-radius: 99px; padding: 4px 12px; font: inherit; font-size: 13px; color: inherit; }
+  #kinds button[aria-pressed="true"] { background: #0071e3; border-color: #0071e3; color: #fff; }
+  .hit { display: flex; align-items: center; gap: 8px; border-radius: 8px; padding: 2px 6px; }
+  .hit button { background: none; border: 0; font: inherit; color: inherit; }
+  .hit button:first-child { flex: 1; min-width: 0; text-align: left; padding: 6px 4px; overflow-wrap: anywhere; }
+  .hit .see { color: #0071e3; font-size: 13px; }
   .hit:hover { background: #f0f0f3; }
   .hit small { display: block; color: #86868b; }
 </style>
@@ -42,7 +49,7 @@
   <button id="scan" hidden>Scan</button>
   <button id="sort" hidden>Clean up</button>
   <button id="undo" class="link" hidden>Undo last clean-up</button>
-  <form id="find"><input id="q" type="search" placeholder="Find a book, film or document…" aria-label="Find a file"><div class="list" id="hits"></div></form>
+  <form id="find"><input id="q" type="search" placeholder="Find a book, film or document…" aria-label="Find a file"><div id="kinds" hidden><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="Videos" aria-pressed="false">Videos</button><button type="button" data-k="Documents" aria-pressed="false">Documents</button><button type="button" data-k="Photos" aria-pressed="false">Photos</button><button type="button" data-k="Audio" aria-pressed="false">Audio</button></div><div class="list" id="hits"></div></form>
   <canvas id="web"></canvas>
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
@@ -235,22 +242,35 @@ function offer() {
   $("sort").textContent = `Free up ${mb(size)}`;
 }
 
-// Enter searches; a click on a result shows the file in its folder
-$("find").onsubmit = async e => {
-  e.preventDefault();
-  if (!$("q").value.trim()) return $("hits").replaceChildren();
-  $("hits").textContent = "Searching…";
-  const { hits } = await post("/search", { q: $("q").value });
+// results while you type; Enter also looks inside documents (Mac)
+let kind = "", asked = 0, waiting;
+async function find(deep) {
+  const q = $("q").value.trim(), mine = ++asked;
+  $("kinds").hidden = !q;
+  if (!q) return $("hits").replaceChildren();
+  if (deep) $("hits").textContent = "Searching inside files…";
+  const { hits } = await post("/search", { q, kind, deep });
+  if (mine !== asked) return; // a newer search is on its way
   $("hits").replaceChildren(...hits.map((f, i) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "hit";
+    const row = document.createElement("div"), b = document.createElement("button"), see = document.createElement("button");
+    row.className = "hit"; b.type = see.type = "button"; see.textContent = "Preview"; see.className = "see";
     const where = document.createElement("small");
     where.textContent = `${f.path.slice(0, -f.name.length - 1)} · ${mb(f.size)}`;
     b.append(f.name, where);
     b.onclick = () => post("/reveal", { i });
-    return b;
+    see.onclick = () => post("/reveal", { i, preview: true });
+    row.append(b, see);
+    return row;
   }));
-  if (!hits.length) $("hits").textContent = "Nothing found.";
+  if (!hits.length) $("hits").textContent = deep ? "Nothing found." : "No file name matches. Press Enter to search inside files.";
+}
+$("q").oninput = () => { clearTimeout(waiting); waiting = setTimeout(() => find(false), 120); };
+$("find").onsubmit = e => { e.preventDefault(); clearTimeout(waiting); find(true); };
+$("kinds").onclick = e => {
+  if (!e.target.dataset.k && e.target.dataset.k !== "") return;
+  kind = e.target.dataset.k;
+  for (const c of $("kinds").children) c.setAttribute("aria-pressed", c === e.target);
+  find(false);
 };
 
 $("scan").onclick = run(async () => {

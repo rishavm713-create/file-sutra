@@ -95,7 +95,8 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
             to_value(result)?
         }
         "/search" => {
-            let hits = search(data.get("q").and_then(Value::as_str).unwrap_or(""));
+            let word = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or("");
+            let hits = search(word("q"), word("kind"), data.get("deep").and_then(Value::as_bool).unwrap_or(false));
             *app.found.lock().unwrap() = hits.iter().map(|h| h.path.clone()).collect();
             json!({ "hits": hits })
         }
@@ -103,7 +104,11 @@ fn post(app: &App, url: &str, body: &str) -> Result<Option<Value>> {
             // only a file the last search listed, so the page cannot name any path
             let at = data.get("i").and_then(Value::as_u64).unwrap_or(u64::MAX) as usize;
             if let Some(path) = app.found.lock().unwrap().get(at) {
-                reveal(path)?;
+                if data.get("preview").and_then(Value::as_bool).unwrap_or(false) {
+                    preview(path)?;
+                } else {
+                    reveal(path)?;
+                }
             }
             json!({})
         }
@@ -229,6 +234,14 @@ fn run(args: &[String]) -> Result<()> {
         changing: Mutex::default(),
         seen: Mutex::default(),
         found: Mutex::default(),
+    });
+    // the search list: last time's at once, then fresh, again every ten minutes
+    std::thread::spawn(|| {
+        load_index();
+        loop {
+            refresh_index();
+            std::thread::sleep(std::time::Duration::from_secs(600));
+        }
     });
     if args.iter().any(|a| a == "--app") {
         let app = app.clone();
