@@ -54,7 +54,7 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 
 ## New in 1.5: it knows where things belong
 
-When a newer version is out, the version number in the top right corner becomes **Update**.
+When a newer version is out, the version number in the top right corner becomes **Update**. Press it: no reinstall steps. (A Mac may ask for Full Disk Access again afterwards.)
 
 On a Mac, the first screen asks for **Full Disk Access** once. That one switch covers your folders, external drives and Claude storage.
 

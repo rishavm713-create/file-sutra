@@ -1,11 +1,26 @@
+# Every change to the app pushed to main becomes a release, and installed apps offer "Update".
 name: release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["src/**", "index.html", "mac/**", "tests/**", "Cargo.toml", "install.sh", "install.ps1", ".github/workflows/release.yml"]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency: release
+env:
+  VERSION: 1.8.${{ github.run_number }}
 jobs:
+  test:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: cargo test
   build:
+    needs: test
     strategy:
       matrix:
         include:
@@ -16,18 +31,32 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --target ${{ matrix.target }}
-      - name: attach to release
+      - name: build
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
+          cargo build --release --target ${{ matrix.target }}
           cp "target/${{ matrix.target }}/release/filesutra$([[ "${{ matrix.asset }}" == *.exe ]] && echo .exe)" "${{ matrix.asset }}"
-          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber
       - name: build the Mac window
         if: matrix.asset == 'filesutra-macos-arm64'
+        run: bash mac/build.sh filesutra-window-macos
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            ${{ matrix.asset }}
+            filesutra-window-macos
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: publish all files at once
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          bash mac/build.sh filesutra-window-macos
-          gh release upload "$GITHUB_REF_NAME" filesutra-window-macos --clobber
+        run: gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
