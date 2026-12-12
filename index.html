@@ -33,15 +33,14 @@
   <h1 id="title">File Sutra</h1>
   <p id="status" role="status">One scan of your storage. System files are never touched.</p>
   <button id="scan" hidden>Scan</button>
-  <button id="sort" hidden>Move selected to Trash</button>
-  <button id="organize" hidden>Organise selected files</button>
+  <button id="sort" hidden>Clean up</button>
   <button id="undo" class="link" hidden>Undo last clean-up</button>
   <canvas id="web"></canvas>
   <div id="results">
     <details><summary>Safe to delete <span id="nsafe"></span></summary><p class="muted">Caches, leftovers and copies. The ticked ones go to the Trash.</p><div class="list" id="safe"></div></details>
     <details><summary>Review <span id="ncheck"></span></summary><p class="muted">Large files and old chats. Tick only what you no longer need.</p><div class="list" id="check"></div></details>
     <details><summary>Better names <span id="nnames"></span></summary><p class="muted">Tick the ones you want. Undo puts old names back.</p><p><button id="allnames" class="link">Tick all</button> <button id="rename">Rename ticked</button></p><div class="list" id="names"></div></details>
-  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Preview suggested destinations. Nothing moves unless you select files and confirm.</p><div class="list" id="moves"></div></details>
+  <details><summary>Organised <span id="nmoves"></span></summary><p class="muted">Loose files in Downloads and Desktop go into folders by type, by themselves.</p><div class="list" id="moves"></div></details>
   </div>
 </main>
 <script>
@@ -78,11 +77,10 @@ function check(f, on) {
 const ticked = () => [...document.querySelectorAll("#safe input:checked, #check input:checked")].map(b => b.value);
 const skipped = () => [...document.querySelectorAll("#moves input:not(:checked)")].map(b => b.value);
 const moving = () => document.querySelectorAll("#moves input:checked").length;
-const selectedMovePaths = () => [...document.querySelectorAll("#moves input:checked")].map(b => b.value);
 function count() {
   const t = new Set(ticked()), size = items.filter(f => t.has(f.path)).reduce((n, f) => n + f.size, 0);
   $("nsafe").textContent = `${t.size} ticked · ${mb(size)}`;
-  $("nmoves").textContent = `${moving()} selected · ${items.filter(f => f.action === "move").length} suggested`;
+  $("nmoves").textContent = `${moving()} files`;
 }
 const isSafe = f => f.tick || f.action === "trash" || f.action === "empty" || /^(Unfinished|Old installer|Old error|Empty|Cache)/.test(f.note);
 
@@ -92,7 +90,7 @@ function show() {
   const rest = items.filter(f => !isSafe(f) && f.action !== "move").sort(bySize).slice(0, 100);
   const moves = items.filter(f => f.action === "move");
   const line = f => {
-    const box = check(f, false);
+    const box = check(f, f.tick);
     box.disabled = f.action === "info";
     return row(f.path, `${f.note ? f.note + " · " : ""}${mb(f.size)}`, box);
   };
@@ -224,10 +222,7 @@ function offer() {
   const size = freeable();
   $("sort").hidden = !ticked().length;
   $("sort").disabled = false;
-  $("sort").textContent = `Move ${ticked().length} selected items to Trash (${mb(size)})`;
-  const countMoves = moving();
-  $("organize").hidden = !countMoves;
-  $("organize").textContent = `Organise ${countMoves} selected files`;
+  $("sort").textContent = `Free up ${mb(size)}`;
 }
 
 $("scan").onclick = run(async () => {
@@ -238,9 +233,20 @@ $("scan").onclick = run(async () => {
     items = r.items;
     $("main").className = "";
     show();
-    // Scanning is read-only. File operations require a separate, explicit action.
-    $("title").textContent = "Scan complete";
-    $("status").textContent = `${r.scanned.toLocaleString()} files checked · Nothing has been changed` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "");
+    // organising is automatic: it only moves files, and Undo puts them back
+    const moves = movePaths();
+    let done = { moved: 0, failed: [] };
+    if (moves.length) {
+      $("title").textContent = "Organising…";
+      await new Promise(next => setTimeout(next, 1200));
+      const keepHere = ticked();
+      done = await post("/sort", { trash: [], skip: keepHere });
+      const kept = new Set(keepHere);
+      fly(path => moves.includes(path) && !kept.has(path));
+    }
+    $("title").textContent = done.moved ? `${done.moved} files organised` : "Already organised";
+    $("status").textContent = `${r.scanned.toLocaleString()} files checked` + (r.total ? ` · ${mb(r.used)} of ${mb(r.total)} used` : "")
+      + (done.failed.length ? ` · ${done.failed.length} could not be moved` : "");
     offer();
     await listPast();
     await listNames();
@@ -262,19 +268,6 @@ $("sort").onclick = run(async () => {
   await listPast();
 });
 
-$("organize").onclick = run(async () => {
-  const chosen = selectedMovePaths();
-  if (!chosen.length) return;
-  if (!confirm(`Move ${chosen.length} selected files into the previewed destination folders?\\n\\nNo other files will be moved. You can use Undo afterwards.`)) return;
-  $("organize").disabled = true;
-  const r = await post("/sort", { trash: [], skip: movePaths().filter(path => !chosen.includes(path)) });
-  fly(path => chosen.includes(path));
-  $("organize").hidden = true;
-  $("title").textContent = `${r.moved} files organised`;
-  $("status").textContent = `${r.moved} selected files moved.` + (r.failed.length ? ` ${r.failed.length} could not be moved.` : "");
-  await listPast();
-});
-
 async function listNames() {
   const { names } = await post("/names");
   $("nnames").textContent = `${names.length} suggestions`;
@@ -290,7 +283,6 @@ $("allnames").onclick = () => document.querySelectorAll("#names input").forEach(
 $("rename").onclick = run(async () => {
   const paths = [...document.querySelectorAll("#names input:checked")].map(b => b.value);
   if (!paths.length) return;
-  if (!confirm(`Rename ${paths.length} selected files using the previewed names?\\n\\nYou can use Undo afterwards.`)) return;
   const r = await post("/rename", { paths });
   $("status").textContent = `Renamed ${r.renamed} files.` + (r.failed.length ? ` ${r.failed.length} could not be renamed.` : "");
   await listNames();
@@ -309,6 +301,6 @@ $("undo").onclick = run(async () => {
 });
 
 run(listPast)();
-$("scan").onclick();  // opening the app performs a read-only scan only
+$("scan").onclick();  // no setup: opening the app starts the scan
 requestAnimationFrame(draw);
 </script>
