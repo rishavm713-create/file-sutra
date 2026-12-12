@@ -1063,7 +1063,10 @@ pub fn search(query: &str, kind: &str, deep: bool) -> Vec<Hit> {
 /// Full Disk Access is one switch that covers every folder, external drive and Claude's storage.
 /// Reading macOS's own permission list works only with it, and asking this way shows no pop-up.
 pub fn full_access() -> bool {
-    !cfg!(target_os = "macos") || fs::File::open(home().join("Library/Application Support/com.apple.TCC/TCC.db")).is_ok()
+    // several protected places, because which ones exist differs between versions of macOS
+    !cfg!(target_os = "macos")
+        || fs::File::open("/Library/Application Support/com.apple.TCC/TCC.db").is_ok()
+        || ["Library/Safari", "Library/Mail", "Library/Messages"].iter().any(|p| fs::read_dir(home().join(p)).is_ok())
 }
 
 /// Opens the one settings page where that switch is.
