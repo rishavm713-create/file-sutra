@@ -572,7 +572,9 @@ class Handler(BaseHTTPRequestHandler):
                 Handler.items = result["items"]
                 return self.reply(200, result)
             if self.path == "/sort":
-                result, Handler.items = apply(Handler.items, data.get("trash", []), skip=data.get("skip", [])), []
+                result = apply(Handler.items, data.get("trash", []), skip=data.get("skip", []))
+                # what is still where it was can be offered again
+                Handler.items = [i for i in Handler.items if Path(i["path"]).exists()]
                 return self.reply(200, result)
             if self.path == "/undo":
                 return self.reply(200, undo(data.get("id", "")))

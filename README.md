@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence">
 </p>
 
-<p align="center"><b>Open it. It scans by itself. Press one button.</b></p>
+<p align="center"><b>Open it. It scans and organises by itself. One button frees up space.</b></p>
 
 <p align="center"><img src="docs/demo.gif" alt="Files flying into their folders" width="800"></p>
 
@@ -39,10 +39,11 @@ You need [Python 3](https://www.python.org/downloads/). Nothing else is installe
 
 ## You stay in control
 
-- Nothing changes until you press **Clean up** and confirm.
+- Opening it organises Downloads and Desktop into folders by itself. **Undo** puts them back.
+- Nothing goes to the Trash until you press **Free up** and confirm.
 - Only clearly safe items start ticked. Read the list and untick anything.
 - Nothing is deleted for good. Items go to the Trash (on Windows and Google Drive, a `File Sutra Trash` folder).
-- **Undo** puts the last clean-up back, until you empty the Trash.
+- **Undo** puts the last step back, until you empty the Trash.
 - System files, apps, projects, photo libraries, passwords and certificates are left alone.
 - Plain Python. No AI, no upload, no account.
 
