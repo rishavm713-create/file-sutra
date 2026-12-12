@@ -89,15 +89,15 @@ Wait for my explicit approval before proposing any operation.
 
 File operations can have consequences. Read these notes before running the interactive application.
 
-- **Current startup behaviour:** launching the interactive application automatically organises supported loose files in Downloads and Desktop. Use `python3 sorter.py --report` for a read-only scan instead.
-- Review the proposed behaviour and keep the operation history available. Undo is supported for recorded operations, but it is not a substitute for a backup.
+- **Read-only first run:** launching the interactive application scans and previews suggested actions without changing files.
+- File moves, renames and cleanup require deliberate selection and confirmation. Trash/cleanup is a separate action. Operation history and Undo help recover recorded changes, but are not a substitute for a backup.
 - Moving files referenced by another application can break links. Keep media and assets together with their project files.
 - System folders, project folders, application bundles, credentials and selected sensitive file types are protected by the current rules; no heuristic can guarantee that every personal file is recognised correctly.
 - Cloud-synced folders may sync file changes to other devices.
 - Windows file logic is covered by CI; the Windows interface has not had the same level of hands-on validation as macOS.
 - File Sutra is not a backup product. Keep independent backups of important data.
 
-We want the default experience to become read-only scanning with explicit per-file approval for every operation. Track and discuss that work in the repository issues before relying on the interactive workflow for unattended use.
+Do not run unattended cleanup. Review every proposed source and destination and approve only the files you intend to change.
 
 ## Development
 
