@@ -1,7 +1,12 @@
 #!/bin/bash
 # Installs File Sutra as an app in your Applications folder and opens it. Deletes nothing of yours.
 set -euo pipefail
-app="$HOME/Applications/File Sutra.app/Contents"
+# the main Applications folder when we may write there, else your own
+base=/Applications
+[ -w "$base" ] || base="$HOME/Applications"
+# an earlier copy in your own folder would show up twice
+[ "$base" = /Applications ] && rm -rf "$HOME/Applications/File Sutra.app"
+app="$base/File Sutra.app/Contents"
 mkdir -p "$app/MacOS"
 arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x86_64)
 curl -fsSL "https://github.com/rishavm713-create/file-sutra/releases/latest/download/filesutra-macos-$arch" -o "$app/MacOS/filesutra.new"
@@ -21,10 +26,11 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.sutraintelligence.filesutra</string>
 <key>CFBundleExecutable</key><string>File Sutra</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>LSUIElement</key><true/>
+<key>CFBundleShortVersionString</key><string>1.3.1</string>
 <key>CFBundleIconFile</key><string>icon</string>
 </dict></plist>
 PLIST
-touch "$HOME/Applications/File Sutra.app"
+touch "$base/File Sutra.app"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$base/File Sutra.app" || true
 echo "Installed. Find File Sutra in Launchpad or your Applications folder. You can close this window."
-open "$HOME/Applications/File Sutra.app"
+open "$base/File Sutra.app"

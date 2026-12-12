@@ -79,7 +79,7 @@ Keep a backup of anything important. Cloud-synced folders sync the changes to yo
 File Sutra needs no AI. If you want advice from Claude Code, Codex or another agent, it can read a report that changes nothing:
 
 ```bash
-~/Applications/"File Sutra.app"/Contents/MacOS/filesutra --report
+/Applications/"File Sutra.app"/Contents/MacOS/filesutra --report
 ```
 
 ```powershell
