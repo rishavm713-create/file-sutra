@@ -23,7 +23,7 @@ nav b{margin-right:auto;font-size:16px;letter-spacing:-.01em}
 nav a{text-decoration:none;color:var(--soft)} nav a:hover{color:var(--ink)}
 .btn{display:inline-block;background:var(--ink);color:#000;border:0;border-radius:980px;padding:13px 26px;font:600 16px/1 inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:transform .2s} .btn:hover{transform:scale(1.04)}
 nav a.btn{color:#000;padding:8px 16px;font-size:13px}
-header{position:relative;min-height:100svh;display:grid;place-items:center;text-align:center;padding:110px 20px 60px}
+header{position:relative;min-height:88svh;display:grid;place-items:center;text-align:center;padding:110px 20px 60px}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 header .in{position:relative;pointer-events:none;max-width:760px} header a{pointer-events:auto}
 .shade{position:absolute;inset:0;background:radial-gradient(ellipse 46% 40% at 50% 50%,#06060af0 35%,#06060a00 100%);pointer-events:none}
@@ -34,11 +34,11 @@ h3{font-size:24px;letter-spacing:-.012em;margin-bottom:8px}
 .lead{color:var(--soft);font-size:clamp(18px,2.2vw,23px);max-width:600px;margin:22px auto 0}
 .go{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:34px}
 .more{color:var(--a);text-decoration:none;font-size:16px}
-section{padding:130px 20px;text-align:center;position:relative}
+section{padding:72px 20px;text-align:center;position:relative}
 .band{border-top:1px solid var(--line)}
-.screen{max-width:980px;margin:56px auto 0;border:1px solid var(--line);border-radius:26px;padding:10px;background:linear-gradient(180deg,#ffffff12,#ffffff03);box-shadow:0 60px 140px -50px #7a6bff80}
+.screen{max-width:980px;margin:34px auto 0;border:1px solid var(--line);border-radius:26px;padding:10px;background:linear-gradient(180deg,#ffffff12,#ffffff03);box-shadow:0 60px 140px -50px #7a6bff80}
 .screen video{width:100%;display:block;border-radius:17px}
-.grid{max-width:980px;margin:56px auto 0;display:grid;grid-template-columns:repeat(6,1fr);gap:18px;text-align:left}
+.grid{max-width:980px;margin:34px auto 0;display:grid;grid-template-columns:repeat(6,1fr);gap:18px;text-align:left}
 .card{grid-column:span 2;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:32px 30px;font-size:16px;overflow:hidden;position:relative}
 .card::before{content:"";position:absolute;inset:0;background:radial-gradient(320px circle at var(--x,-999px) var(--y,-999px),#8f86ff2b,transparent 60%);pointer-events:none}
 .card p{color:var(--soft)} .wide{grid-column:span 3}
@@ -55,7 +55,7 @@ details p{padding-bottom:22px;color:var(--soft);font-size:16px}
 #maker img{border-radius:50%;object-fit:cover;border:1px solid var(--line);margin-bottom:26px}
 footer{border-top:1px solid var(--line);padding:30px 20px 60px;color:var(--soft);font-size:12px;text-align:center}
 .js .up{opacity:0;transform:translateY(36px);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)} .js .up.on{opacity:1;transform:none}
-@media(max-width:800px){.card,.wide{grid-column:span 6}section{padding:90px 16px}nav a.hide{display:none}}
+@media(max-width:800px){.card,.wide{grid-column:span 6}section{padding:52px 16px}nav a.hide{display:none}}
 @media(prefers-reduced-motion:reduce){.js .up{opacity:1;transform:none;transition:none}}
 </style>
 <body>
@@ -73,7 +73,7 @@ footer{border-top:1px solid var(--line);padding:30px 20px 60px;color:var(--soft)
 <section id="demo" class="band">
   <h2 class="up">Watch a mess<br>sort itself.</h2>
   <p class="lead up">A real recording of File Sutra on sample files.</p>
-  <div class="screen up"><img src="demo.gif" alt="File Sutra organising files into folders" style="width:100%;display:block;border-radius:17px"></div>
+  <div class="screen up"><video src="demo.mp4" autoplay muted loop playsinline aria-label="File Sutra organising files into folders"></video></div>
 </section>
 <section id="features" class="band">
   <h2 class="up">One click to open.<br><span class="grad">Then it gets to work.</span></h2>
