@@ -122,7 +122,6 @@ If File Sutra helped you, a ⭐ helps other people find it.
 
 ---
 
-<p align="center">
-  A <a href="https://rishavm713-create.github.io/sutra-intelligence-site/">SUTRA INTELLIGENCE</a> product · Created by <a href="https://github.com/rishavm713-create">Rishav Mishra</a><br>
-  <a href="https://rishavm713-create.github.io/">Portfolio</a> · <a href="https://rishavm713-create.github.io/token-zombie/">Token Zombie</a> · <a href="https://editsutra.github.io/">EditSutra</a>
-</p>
+<p align="center">FileSutra is one of the <a href="https://rishavm713-create.github.io/sutra-intelligence-site/">Sutra Intelligence</a> products · Created by <a href="https://github.com/rishavm713-create">Rishav Mishra</a> · <a href="https://rishavm713-create.github.io/">Portfolio</a></p>
+
+<p align="center"><a href="https://rishavm713-create.github.io/sutra-intelligence-site/">Sutra Intelligence</a> · <a href="https://editsutra.github.io/">EditSutra</a> · <a href="https://github.com/rishavm713-create/token-zombie">Token Zombie</a> · <a href="https://github.com/rishavm713-create/clientsutra">ClientSutra</a> · <a href="https://github.com/rishavm713-create/jobsutra">JobSutra</a> · <a href="https://github.com/rishavm713-create/websutra">WebSutra</a></p>
