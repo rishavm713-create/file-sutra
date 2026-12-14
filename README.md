@@ -1,34 +1,39 @@
-<p align="center">
-  <img src="docs/icon.png?v=3" alt="File Sutra logo" width="140">
-</p>
+<p align="center"><img src="docs/img/hero.gif" width="900" alt="File Sutra: every file, in its place. Turning 3D folders."></p>
 
-<h1 align="center">File Sutra</h1>
+<h3 align="center">Open it, and your messy folders sort and rename themselves.</h3>
 
-<p align="center">
-  <b>Every file, in its place.</b><br>
-  A free file organizer and disk cleaner for Mac and Windows.<br>
-  Open it, and your messy folders sort and rename themselves.
-</p>
+<p align="center">A free file organizer and disk cleaner for Mac and Windows.</p>
 
 <p align="center">
   <a href="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml"><img src="https://github.com/rishavm713-create/file-sutra/actions/workflows/test.yml/badge.svg" alt="Tests on macOS and Windows"></a>
   <a href="https://github.com/rishavm713-create/file-sutra/releases/latest"><img src="https://img.shields.io/github/v/release/rishavm713-create/file-sutra?color=4f9dff" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows-111114" alt="macOS and Windows">
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/made%20with-Claude%20Code-d97757" alt="Made with Claude Code"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34c759" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Windows-30363d?labelColor=161b22" alt="macOS and Windows">
+  <img src="https://img.shields.io/badge/your%20files-nothing%20uploaded-1a5c2e?labelColor=161b22" alt="Nothing is uploaded">
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built%20with-Claude-8f3f26?labelColor=161b22" alt="Built with Claude"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d?labelColor=161b22" alt="MIT licence"></a>
 </p>
 
 <p align="center">
   <a href="https://rishavm713-create.github.io/file-sutra/"><b>Website</b></a> ·
+  <a href="#watch">Watch</a> ·
   <a href="#install">Install</a> ·
+  <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-does">Features</a> ·
   <a href="#what-it-never-touches">Safety</a> ·
   <a href="#questions">Questions</a>
 </p>
 
-<p align="center">
-  <img src="docs/demo.gif" alt="Loose files flying into folders by type" width="900">
-</p>
+## Sound familiar?
+
+| You right now | What changes |
+|---|---|
+| **Downloads and Desktop full of loose files** | They go into folders by type |
+| **Names that tell you nothing** | Cleaned, and screenshots and camera photos dated |
+| **A full disk** | Caches, old installers and copies listed, each with a reason |
+
+## Watch
+
+<p align="center"><a href="docs/img/trailer.mp4"><img src="docs/img/trailer.gif" width="900" alt="Loose files fly into folders, names get cleaned, and safe-to-delete files are listed with reasons"></a><br><sub><a href="docs/img/trailer.mp4">MP4 version</a> · sample files</sub></p>
 
 ## Install
 
@@ -52,7 +57,21 @@ After that, open **File Sutra** from Applications or the Start menu. No account,
 > It starts working as soon as it opens: loose files are moved into folders and messy names are tidied.
 > **Undo** puts them back.
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Open the app] --> B[Loose files go into folders]
+    B --> C[Messy names are tidied]
+    C --> D[Safe-to-delete list, with reasons]
+    D -->|you confirm| E[Trash]
+    B -.->|Undo| A
+```
+
 ## New in 1.5: it knows where things belong
+
+<details>
+<summary>Films, books, photos, instant search and one-press update</summary>
 
 When a newer version is out, the version number in the top right corner becomes **Update**. Press it: no reinstall steps. (A Mac may ask for Full Disk Access again afterwards.)
 
@@ -65,7 +84,12 @@ On a Mac, the first screen asks for **Full Disk Access** once. That one switch c
 
 Folders you made yourself are left as they are, and Undo puts everything back.
 
+</details>
+
 ## What it does
+
+<details>
+<summary>Organise, rename, duplicates, free space and more</summary>
 
 | | |
 |---|---|
@@ -76,6 +100,8 @@ Folders you made yourself are left as they are, and Undo puts everything back.
 | 🎬 **Respects creative work** | PSDs go to Design. Beside a Premiere, After Effects or Resolve project, footage, images and audio stay put so links do not break. |
 | 💾 **Any drive** | Pendrives, SSDs and hard disks are included. |
 | 🔒 **Private** | Everything happens on your computer. Nothing is uploaded. |
+
+</details>
 
 ## What it never touches
 
@@ -89,6 +115,9 @@ Keep a backup of anything important. Cloud-synced folders sync the changes to yo
 
 ## For coding agents
 
+<details>
+<summary>Optional: a read-only report for Claude Code, Codex or another agent</summary>
+
 File Sutra needs no AI. If you want advice from Claude Code, Codex or another agent, it can read a report that changes nothing:
 
 ```bash
@@ -101,6 +130,8 @@ File Sutra needs no AI. If you want advice from Claude Code, Codex or another ag
 
 The report holds file names and paths, so read it before you share it.
 
+</details>
+
 ## Questions
 
 **When do I get the space back?** After you empty the Trash. On Windows, removed items wait in a `File Sutra Trash` folder.
@@ -111,10 +142,15 @@ The report holds file names and paths, so read it before you share it.
 
 ## Build it yourself
 
+<details>
+<summary>cargo commands</summary>
+
 ```bash
 cargo test
 cargo run --release -- --demo   # sample files only
 ```
+
+</details>
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Bugs and ideas are welcome in [Issues](https://github.com/rishavm713-create/file-sutra/issues).
 
